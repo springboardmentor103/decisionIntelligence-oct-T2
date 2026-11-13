@@ -1,0 +1,35 @@
+
+# IntelliJ
+.idea/
+*.iml
+
+# Backend
+/backend/
+
+# Frontend dependencies
+/frontend/node_modules/
+/frontend/dist/
+/frontend/build/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Cache
+.vite/
+.cache/
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
