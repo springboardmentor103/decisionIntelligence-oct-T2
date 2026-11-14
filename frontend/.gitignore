@@ -1,0 +1,86 @@
+
+# =====================================
+# DecisionHub - Root .gitignore
+# =====================================
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Visual Studio Code
+.vscode/
+
+# =====================================
+# Frontend - React + Vite
+# =====================================
+
+# Node dependencies
+frontend/node_modules/
+node_modules/
+
+# Build output
+frontend/dist/
+frontend/build/
+
+# Environment variables
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# Cache
+frontend/.vite/
+frontend/.cache/
+
+# =====================================
+# Backend - Java + Spring Boot + Maven
+# =====================================
+
+# Maven build output
+backend/target/
+
+# Compiled Java files
+*.class
+
+# Package files
+*.jar
+*.war
+*.ear
+
+# Spring Boot logs
+backend/*.log
+
+# Environment variables
+backend/.env
+backend/.env.*
+
+# =====================================
+# Operating System Files
+# =====================================
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# Linux
+*~
+
+# =====================================
+# Temporary Files
+# =====================================
+
+*.tmp
+*.temp
+*.swp
+*.bak
