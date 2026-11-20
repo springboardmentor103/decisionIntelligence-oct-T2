@@ -1,22 +1,46 @@
-
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import WorkspaceLayout from "../components/WorkspaceLayout";
+import { categoryLabel, decisionApi, statusLabel } from "../api";
+import { errorMessage } from "../api/client";
 
-const boards = [
-    { category: "Career", title: "Startup vs Corporate Job", votes: 128, status: "Active", result: "Leading: Startup", percent: 65 },
-    { category: "Travel", title: "Goa vs Bali", votes: 76, status: "Active", result: "Leading: Bali", percent: 38 },
-    { category: "Lifestyle", title: "Remote vs Office Work", votes: 54, status: "Active", result: "Too close to call", percent: 25 },
-    { category: "Education", title: "MBA vs Job", votes: 39, status: "Draft", result: "Draft", percent: 20 },
-    { category: "Technology", title: "iPhone vs Samsung", votes: 204, status: "Closed", result: "Closed", percent: 90 },
+const FILTERS = [
+    ["All", null],
+    ["Active", "ACTIVE"],
+    ["Draft", "DRAFT"],
+    ["Closed", "CLOSED"],
+    ["Decided", "DECIDED"],
 ];
 
-export default function DecisionBoards() {
-    const [filter, setFilter] = useState("All");
+const STATUS_STYLE = {
+    ACTIVE: "bg-green-100 text-green-700",
+    DRAFT: "bg-amber-100 text-amber-700",
+    CLOSED: "bg-gray-100 text-gray-600",
+    DECIDED: "bg-purple-100 text-[#6957e8]",
+};
 
-    const filtered = filter === "All"
-        ? boards
-        : boards.filter((board) => board.status === filter);
+export default function DecisionBoards() {
+    const navigate = useNavigate();
+    const [boards, setBoards] = useState([]);
+    const [filter, setFilter] = useState("All");
+    const [search, setSearch] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        decisionApi
+            .list()
+            .then(setBoards)
+            .catch((e) => setError(errorMessage(e)))
+            .finally(() => setLoading(false));
+    }, []);
+
+    const wanted = FILTERS.find(([name]) => name === filter)[1];
+    const visible = boards.filter(
+        (board) =>
+            (!wanted || board.status === wanted) &&
+            board.title.toLowerCase().includes(search.trim().toLowerCase())
+    );
 
     return (
         <WorkspaceLayout>
@@ -25,34 +49,50 @@ export default function DecisionBoards() {
                     <h1 className="text-3xl font-semibold">Decision boards</h1>
                     <p className="mt-3 text-[#85849c]">Compare, vote and keep every important choice organized.</p>
                 </div>
-                <Link to="/create-decision" className="rounded-xl bg-[#6957e8] px-6 py-4 font-semibold text-white">
+                <Link to="/create-decision" className="inline-flex items-center self-start rounded-xl bg-[#6957e8] px-6 py-3.5 font-semibold text-white hover:bg-[#5846d4]">
                     + New board
                 </Link>
             </header>
 
-            <div className="mt-8 flex flex-wrap gap-3">
-                {["All", "Active", "Draft", "Closed"].map((item) => (
-                    <button key={item} onClick={() => setFilter(item)}
-                            className={`rounded-full border px-5 py-3 ${filter === item ? "bg-[#6957e8] text-white" : "bg-white"}`}>
-                        {item}
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+                {FILTERS.map(([name]) => (
+                    <button key={name} onClick={() => setFilter(name)}
+                            className={`rounded-full border px-5 py-2.5 text-sm font-medium transition ${filter === name ? "border-[#6957e8] bg-[#6957e8] text-white" : "bg-white hover:border-[#6957e8]"}`}>
+                        {name}
                     </button>
                 ))}
+                <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search boards..."
+                    className="ml-auto w-full rounded-full border bg-white px-5 py-2.5 text-sm outline-none focus:border-[#6957e8] sm:w-64"
+                />
             </div>
 
+            {loading && <p className="mt-8 text-[#85849c]">Loading decisions...</p>}
+            {error && <p className="mt-8 rounded-xl bg-red-50 p-4 text-sm text-red-600">{error}</p>}
+            {!loading && !error && visible.length === 0 && (
+                <p className="mt-8 text-[#85849c]">No decision boards yet. Click "+ New board" to create one.</p>
+            )}
+
             <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                {filtered.map((board) => (
-                    <article key={board.title} className="rounded-3xl border bg-white p-7">
-            <span className="rounded-lg bg-[#eeeaff] px-3 py-2 text-xs font-bold uppercase text-[#6957e8]">
-              {board.category}
-            </span>
-                        <h2 className="mt-7 text-xl font-semibold">{board.title}</h2>
-                        <p className="mt-3 text-sm text-[#85849c]">{board.votes} votes · Updated recently</p>
-                        <div className="mt-2 h-2 rounded-full bg-[#ebe8f4]">
-                            <div className="h-2 rounded-full bg-[#6957e8]" style={{ width: `${board.percent}%` }} />
-                        </div>
-                        <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
-                            <span className="rounded-full bg-[#eeeaff] px-3 py-2 text-xs text-[#6957e8]">{board.result}</span>
-                            <button className="rounded-xl border px-5 py-3 font-semibold">View details</button>
+                {visible.map((board) => (
+                    <article key={board.id} className="flex flex-col rounded-3xl border bg-white p-7 transition hover:shadow-lg hover:shadow-purple-100">
+                        <span className="self-start rounded-lg bg-[#eeeaff] px-3 py-2 text-xs font-bold uppercase text-[#6957e8]">
+                            {categoryLabel(board.category)}
+                        </span>
+                        <h2 className="mt-6 text-xl font-semibold">{board.title}</h2>
+                        <p className="mt-3 text-sm text-[#85849c]">
+                            {board.optionCount} options · by {board.owner ? "you" : board.ownerName}
+                        </p>
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-7">
+                            <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${STATUS_STYLE[board.status] || "bg-gray-100"}`}>
+                                {statusLabel(board.status)}
+                            </span>
+                            <button onClick={() => navigate(`/decisions/${board.id}`)}
+                                    className="rounded-xl border px-5 py-2.5 text-sm font-semibold hover:border-[#6957e8] hover:text-[#6957e8]">
+                                View details
+                            </button>
                         </div>
                     </article>
                 ))}

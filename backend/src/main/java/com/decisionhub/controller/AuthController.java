@@ -2,6 +2,7 @@ package com.decisionhub.controller;
 
 import com.decisionhub.dto.ApiResponse;
 import com.decisionhub.dto.AuthResponse;
+import com.decisionhub.dto.GoogleLoginRequest;
 import com.decisionhub.dto.LoginRequest;
 import com.decisionhub.dto.RefreshTokenRequest;
 import com.decisionhub.dto.RegisterRequest;
@@ -33,6 +34,12 @@ public class AuthController {
     @PostMapping("/login")
     public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ApiResponse.ok("Login successful", authService.login(request));
+    }
+
+    /** Continue with Google: body is { "idToken": "<credential from Google>" }. */
+    @PostMapping("/google")
+    public ApiResponse<AuthResponse> google(@Valid @RequestBody GoogleLoginRequest request) {
+        return ApiResponse.ok("Google sign-in successful", authService.loginWithGoogle(request.idToken()));
     }
 
     @PostMapping("/refresh")

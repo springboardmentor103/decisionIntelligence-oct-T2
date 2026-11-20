@@ -45,6 +45,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final GoogleTokenVerifier googleTokenVerifier;
     private final long refreshTokenDays;
 
     public AuthService(UserRepository userRepository,
@@ -54,6 +55,7 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        AuthenticationManager authenticationManager,
                        JwtService jwtService,
+                       GoogleTokenVerifier googleTokenVerifier,
                        @Value("${app.jwt.refresh-token-days}") long refreshTokenDays) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -62,6 +64,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.googleTokenVerifier = googleTokenVerifier;
         this.refreshTokenDays = refreshTokenDays;
     }
 
@@ -103,6 +106,41 @@ public class AuthService {
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
+        return buildAuthResponse(user);
+    }
+
+    /**
+     * "Continue with Google": signs the person in, or creates the account the first time.
+     * The same email always maps to the same account, so a person who registered with a password
+     * and later uses Google lands in the same account.
+     */
+    @Transactional
+    public AuthResponse loginWithGoogle(String idToken) {
+        GoogleTokenVerifier.GoogleProfile google = googleTokenVerifier.verify(idToken);
+
+        User user = userRepository.findByEmail(google.email()).orElse(null);
+        if (user == null) {
+            Role userRole = roleRepository.findByName(RoleName.USER)
+                    .orElseThrow(() -> new IllegalStateException("Role USER is missing. Check that Flyway migration V2 ran."));
+
+            user = new User();
+            user.setEmail(google.email());
+            user.setFullName(google.fullName());
+            user.setPasswordHash(null); // Google accounts have no password
+            user.setAuthProvider("GOOGLE");
+            user.setProviderId(google.subject());
+            user.getRoles().add(userRole);
+            user = userRepository.save(user);
+            userProfileRepository.save(new UserProfile(user.getId()));
+        } else {
+            if (!user.isEnabled()) {
+                throw new UnauthorizedException("Account is disabled");
+            }
+            if (user.getProviderId() == null) {
+                user.setProviderId(google.subject());
+                userRepository.save(user);
+            }
+        }
         return buildAuthResponse(user);
     }
 
