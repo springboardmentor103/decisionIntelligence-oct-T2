@@ -1,25 +1,47 @@
 
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { categoryLabel, communityApi, decisionApi } from "../api";
+import { downloadCsv, printPage } from "../api/export";
+import { loadMyPollResults, pollReportRows } from "../api/reportData";
 import WorkspaceLayout from "../components/WorkspaceLayout";
 
-const stats = [
-    ["Active decisions", "6"],
-    ["Votes cast", "42"],
-    ["Decisions closed", "11"],
-    ["Participation rate", "78%"],
-];
-
-const votes = [
-    ["Mon", 24], ["Tue", 38], ["Wed", 31],
-    ["Thu", 52], ["Fri", 44], ["Sat", 28], ["Sun", 60],
-];
-
-const categories = [
-    ["Career", 34], ["Technology", 24],
-    ["Travel", 19], ["Finance", 13], ["Lifestyle", 10],
-];
-
 export default function Dashboard() {
+    const [decisions, setDecisions] = useState([]);
+    const [communities, setCommunities] = useState([]);
+    const [pollStats, setPollStats] = useState([]); // [{ label, voters }] real poll results
+
+    useEffect(() => {
+        decisionApi.list({ scope: "mine" }).then(setDecisions).catch(() => {});
+        communityApi.list().then(setCommunities).catch(() => {});
+        loadMyPollResults()
+            .then(({ rows }) => setPollStats(rows.map(({ poll, results }) => ({ label: poll.question, voters: results.totalVoters }))))
+            .catch(() => {});
+    }, []);
+
+    const exportExcel = async () => downloadCsv("poll-results.csv", await pollReportRows());
+    const votesTotal = pollStats.reduce((sum, p) => sum + p.voters, 0);
+    const topPolls = [...pollStats].sort((x, y) => y.voters - x.voters).slice(0, 7);
+    const maxVoters = Math.max(1, ...topPolls.map((p) => p.voters));
+
+    const count = (status) => decisions.filter((d) => d.status === status).length;
+    const stats = [
+        ["Active decisions", String(count("ACTIVE"))],
+        ["Votes received", String(votesTotal)],
+        ["Decisions closed", String(count("CLOSED") + count("DECIDED"))],
+        ["Communities joined", String(communities.filter((c) => c.myRole).length)],
+    ];
+
+    // Share of your decisions per category, worked out from the real data.
+    const categories = Object.entries(
+        decisions.reduce((acc, d) => ({ ...acc, [d.category]: (acc[d.category] || 0) + 1 }), {})
+    )
+        .map(([name, n]) => [categoryLabel(name), Math.round((n / decisions.length) * 100)])
+        .sort((x, y) => y[1] - x[1])
+        .slice(0, 5);
+
+    const activeList = decisions.filter((d) => d.status === "ACTIVE").slice(0, 5);
+
     return (
         <WorkspaceLayout>
             <header className="flex flex-wrap items-center justify-between gap-4">
@@ -30,8 +52,8 @@ export default function Dashboard() {
                     </p>
                 </div>
                 <div className="flex gap-3">
-                    <button className="rounded-xl border bg-white px-5 py-3 font-semibold">Export PDF</button>
-                    <button className="rounded-xl border bg-white px-5 py-3 font-semibold">Export Excel</button>
+                    <button onClick={printPage} className="rounded-xl border bg-white px-5 py-3 font-semibold hover:border-[#6957e8]">Export PDF</button>
+                    <button onClick={exportExcel} className="rounded-xl border bg-white px-5 py-3 font-semibold hover:border-[#6957e8]">Export Excel</button>
                 </div>
             </header>
 
@@ -47,27 +69,31 @@ export default function Dashboard() {
             <section className="mt-6 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
                 <div className="rounded-3xl border bg-white p-7">
                     <div className="flex justify-between">
-                        <h2 className="text-xl font-semibold">Vote distribution this week</h2>
-                        <span className="text-xs text-[#85849c]">Votes per day</span>
+                        <h2 className="text-xl font-semibold">Votes per poll</h2>
+                        <span className="text-xs text-[#85849c]">Live results</span>
                     </div>
 
-                    <div className="mt-12 flex h-64 items-end justify-around gap-3 border-b pb-2">
-                        {votes.map(([day, value]) => (
-                            <div key={day} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                                <span className="text-xs text-[#85849c]">{value}</span>
-                                <div
-                                    className={`w-full max-w-[72px] rounded-t-xl ${day === "Sun" ? "bg-[#ffba45]" : "bg-[#6957e8]"}`}
-                                    style={{ height: `${value * 2.5}%` }}
-                                />
-                                <span className="text-xs text-[#85849c]">{day}</span>
-                            </div>
-                        ))}
-                    </div>
+                    {topPolls.length === 0 && (
+                        <p className="mt-10 text-[#85849c]">No poll results yet. Publish a decision, create a poll and vote to see results here.</p>
+                    )}
+                    {topPolls.length > 0 && (
+                        <div className="mt-12 flex h-64 items-end justify-around gap-3 border-b pb-2">
+                            {topPolls.map((poll, i) => (
+                                <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+                                    <span className="text-xs text-[#85849c]">{poll.voters}</span>
+                                    <div className={`w-full max-w-[72px] rounded-t-xl ${i === 0 ? "bg-[#ffba45]" : "bg-[#6957e8]"}`}
+                                         style={{ height: `${Math.max(4, (poll.voters / maxVoters) * 80)}%` }} />
+                                    <span className="w-full truncate text-center text-xs text-[#85849c]" title={poll.label}>{poll.label}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 <div className="rounded-3xl bg-[#100f24] p-7 text-white">
                     <h2 className="text-xl font-semibold">Popular categories</h2>
                     <div className="mt-7 space-y-5">
+                        {categories.length === 0 && <p className="text-sm text-white/60">Create a decision to see your categories.</p>}
                         {categories.map(([name, value], index) => (
                             <div key={name}>
                                 <div className="flex justify-between text-sm">
@@ -91,8 +117,11 @@ export default function Dashboard() {
                         <h2 className="text-xl font-semibold">Active decisions</h2>
                         <Link to="/decisions" className="text-sm text-[#6957e8]">View all →</Link>
                     </div>
-                    {["Startup vs Corporate Job", "Goa vs Bali", "Remote vs Office Work"].map((item) => (
-                        <div key={item} className="border-b py-5 font-medium">{item}</div>
+                    {activeList.length === 0 && <p className="mt-5 text-[#85849c]">No active decisions yet.</p>}
+                    {activeList.map((item) => (
+                        <Link key={item.id} to={`/decisions/${item.id}`} className="block border-b py-5 font-medium hover:text-[#6957e8]">
+                            {item.title}
+                        </Link>
                     ))}
                 </div>
 

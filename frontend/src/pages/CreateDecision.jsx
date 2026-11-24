@@ -1,243 +1,208 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import WorkspaceLayout from "../components/WorkspaceLayout";
+import { CATEGORIES, categoryLabel, decisionApi } from "../api";
+import { errorMessage } from "../api/client";
+
+const inputClass =
+    "w-full rounded-xl border border-[#e5e1f0] bg-white px-4 py-3 outline-none focus:border-[#6957e8] focus:ring-2 focus:ring-purple-100";
 
 export default function CreateDecision() {
     const navigate = useNavigate();
 
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
-    const [category, setCategory] = useState("Career");
+    const [category, setCategory] = useState("CAREER");
     const [options, setOptions] = useState(["", ""]);
-    const [visibility, setVisibility] = useState("Private");
-    const [message, setMessage] = useState("");
+    const [visibility, setVisibility] = useState("PRIVATE");
+    const [publish, setPublish] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [step, setStep] = useState("");
+    const [error, setError] = useState("");
 
-    const addOption = () => {
-        setOptions([...options, ""]);
-    };
+    const filledOptions = options.map((o) => o.trim()).filter(Boolean);
 
-    const updateOption = (index, value) => {
-        const updatedOptions = [...options];
-        updatedOptions[index] = value;
-        setOptions(updatedOptions);
-    };
+    const updateOption = (index, value) => setOptions(options.map((o, i) => (i === index ? value : o)));
+    const removeOption = (index) => options.length > 2 && setOptions(options.filter((_, i) => i !== index));
 
-    const removeOption = (index) => {
-        if (options.length <= 2) return;
-        setOptions(options.filter((_, i) => i !== index));
-    };
-
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        setError("");
 
-        const validOptions = options.filter((option) => option.trim() !== "");
+        if (!title.trim()) return setError("Please enter a decision title.");
+        if (filledOptions.length < 2) return setError("Please add at least two options.");
 
-        if (!title.trim() || validOptions.length < 2) {
-            setMessage("Please enter a title and at least two options.");
-            return;
+        setLoading(true);
+        let decisionId = null;
+        try {
+            setStep("Creating your board...");
+            const decision = await decisionApi.create({
+                title: title.trim(),
+                description: description.trim(),
+                category,
+                visibility,
+            });
+            decisionId = decision.id;
+
+            for (let i = 0; i < filledOptions.length; i++) {
+                setStep(`Adding option ${i + 1} of ${filledOptions.length}...`);
+                await decisionApi.addOption(decision.id, filledOptions[i]);
+            }
+
+            if (publish) {
+                setStep("Publishing...");
+                await decisionApi.setStatus(decision.id, "ACTIVE");
+            }
+
+            navigate(`/decisions/${decision.id}`, { state: { created: true, published: publish } });
+        } catch (err) {
+            // If the board was already created, take the user to it so nothing is lost.
+            if (decisionId) {
+                navigate(`/decisions/${decisionId}`, {
+                    state: { warning: "The board was created, but a step failed: " + errorMessage(err) },
+                });
+            } else {
+                setError(errorMessage(err));
+            }
+        } finally {
+            setLoading(false);
+            setStep("");
         }
-
-        setMessage(
-            "Your decision board form is ready! Backend saving will be connected later."
-        );
     };
 
     return (
-        <div className="min-h-screen bg-[#f7f6fc] text-[#111126]">
-
-            {/* Header */}
-            <header className="border-b border-[#ebe8f4] bg-white px-6 py-5">
-                <div className="mx-auto flex max-w-6xl items-center justify-between">
-                    <Link to="/dashboard" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6957e8] text-xl font-bold text-white">
-              ✓
-            </span>
-                        <span className="text-xl font-bold">DecisionHub</span>
-                    </Link>
-
-                    <Link
-                        to="/dashboard"
-                        className="text-sm font-semibold text-[#77748d] hover:text-[#6957e8]"
-                    >
-                        ← Back to Dashboard
-                    </Link>
-                </div>
+        <WorkspaceLayout>
+            <header>
+                <p className="text-sm font-bold tracking-widest text-[#6957e8]">CREATE NEW BOARD</p>
+                <h1 className="mt-2 text-3xl font-semibold">Create a decision board</h1>
+                <p className="mt-2 text-[#85849c]">Add your options, then publish so people can compare and vote.</p>
             </header>
 
-            {/* Main Form */}
-            <main className="mx-auto max-w-4xl px-5 py-10 md:py-14">
+            <form onSubmit={handleSubmit} className="mt-8 grid items-start gap-6 xl:grid-cols-[1fr_340px]">
 
-                <div className="mb-9">
-                    <p className="text-sm font-bold tracking-widest text-[#6957e8]">
-                        CREATE NEW BOARD
-                    </p>
+                {/* Left: the form */}
+                <div className="space-y-6">
+                    <section className="rounded-2xl border bg-white p-6 md:p-7">
+                        <h2 className="text-lg font-bold">1. Basic information</h2>
 
-                    <h1 className="mt-3 text-3xl font-bold md:text-4xl">
-                        Create a Decision Board
-                    </h1>
-
-                    <p className="mt-3 text-[#85849c]">
-                        Bring your options together and invite others to help you decide.
-                    </p>
-                </div>
-
-                <form onSubmit={handleSubmit} className="space-y-7">
-
-                    {/* Basic Information */}
-                    <section className="rounded-2xl border border-[#ebe8f4] bg-white p-6 md:p-8">
-                        <h2 className="text-xl font-bold">Basic Information</h2>
-
-                        <div className="mt-6 space-y-5">
+                        <div className="mt-5 space-y-5">
                             <div>
-                                <label className="mb-2 block text-sm font-semibold">
-                                    Decision Title *
-                                </label>
-
-                                <input
-                                    type="text"
-                                    value={title}
-                                    onChange={(e) => setTitle(e.target.value)}
-                                    placeholder="e.g. Which career path should I choose?"
-                                    className="w-full rounded-xl border border-[#e5e1f0] px-4 py-3 outline-none focus:border-[#6957e8] focus:ring-2 focus:ring-purple-100"
-                                    required
-                                />
+                                <label className="mb-2 block text-sm font-semibold">Decision title *</label>
+                                <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={150}
+                                       placeholder="e.g. Which laptop should I buy?" className={inputClass} />
                             </div>
 
                             <div>
-                                <label className="mb-2 block text-sm font-semibold">
-                                    Description
-                                </label>
-
-                                <textarea
-                                    value={description}
-                                    onChange={(e) => setDescription(e.target.value)}
-                                    placeholder="Explain your decision and what you need help with..."
-                                    rows="4"
-                                    className="w-full resize-none rounded-xl border border-[#e5e1f0] px-4 py-3 outline-none focus:border-[#6957e8] focus:ring-2 focus:ring-purple-100"
-                                />
+                                <label className="mb-2 block text-sm font-semibold">Description</label>
+                                <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows="3"
+                                          placeholder="Explain what you need help deciding..." className={`${inputClass} resize-none`} />
                             </div>
 
                             <div>
-                                <label className="mb-2 block text-sm font-semibold">
-                                    Category *
-                                </label>
-
-                                <select
-                                    value={category}
-                                    onChange={(e) => setCategory(e.target.value)}
-                                    className="w-full rounded-xl border border-[#e5e1f0] bg-white px-4 py-3 outline-none focus:border-[#6957e8]"
-                                >
-                                    <option>Career</option>
-                                    <option>Education</option>
-                                    <option>Technology</option>
-                                    <option>Business</option>
-                                    <option>Community</option>
-                                    <option>Personal</option>
-                                    <option>Other</option>
-                                </select>
+                                <label className="mb-2 block text-sm font-semibold">Category *</label>
+                                <div className="flex flex-wrap gap-2">
+                                    {CATEGORIES.map((c) => (
+                                        <button key={c.value} type="button" onClick={() => setCategory(c.value)}
+                                                className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
+                                                    category === c.value
+                                                        ? "border-[#6957e8] bg-[#6957e8] text-white"
+                                                        : "bg-white text-[#55526b] hover:border-[#6957e8]"
+                                                }`}>
+                                            {c.label}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
                         </div>
                     </section>
 
-                    {/* Decision Options */}
-                    <section className="rounded-2xl border border-[#ebe8f4] bg-white p-6 md:p-8">
-                        <h2 className="text-xl font-bold">Decision Options</h2>
+                    <section className="rounded-2xl border bg-white p-6 md:p-7">
+                        <h2 className="text-lg font-bold">2. Options</h2>
+                        <p className="mt-1 text-sm text-[#85849c]">Add at least two options to compare.</p>
 
-                        <p className="mt-2 text-sm text-[#85849c]">
-                            Add at least two options that people can compare and vote on.
-                        </p>
-
-                        <div className="mt-6 space-y-4">
+                        <div className="mt-5 space-y-3">
                             {options.map((option, index) => (
                                 <div key={index} className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#eeeaff] font-bold text-[#6957e8]">
-                    {index + 1}
-                  </span>
-
-                                    <input
-                                        type="text"
-                                        value={option}
-                                        onChange={(e) => updateOption(index, e.target.value)}
-                                        placeholder={`Enter option ${index + 1}`}
-                                        className="min-w-0 flex-1 rounded-xl border border-[#e5e1f0] px-4 py-3 outline-none focus:border-[#6957e8]"
-                                        required
-                                    />
-
+                                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#eeeaff] font-bold text-[#6957e8]">
+                                        {index + 1}
+                                    </span>
+                                    <input value={option} onChange={(e) => updateOption(index, e.target.value)} maxLength={150}
+                                           placeholder={`Option ${index + 1}`} className={inputClass} />
                                     {options.length > 2 && (
-                                        <button
-                                            type="button"
-                                            onClick={() => removeOption(index)}
-                                            className="rounded-lg px-3 py-2 text-red-500 hover:bg-red-50"
-                                            aria-label={`Remove option ${index + 1}`}
-                                        >
-                                            ✕
-                                        </button>
+                                        <button type="button" onClick={() => removeOption(index)} aria-label="Remove option"
+                                                className="rounded-lg border px-3 py-3 text-sm text-red-500 hover:bg-red-50">✕</button>
                                     )}
                                 </div>
                             ))}
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={addOption}
-                            className="mt-5 rounded-xl border border-[#6957e8] px-5 py-3 font-semibold text-[#6957e8] hover:bg-[#f5f3fc]"
-                        >
-                            + Add Another Option
+                        <button type="button" onClick={() => setOptions([...options, ""])}
+                                className="mt-4 rounded-xl border border-[#6957e8] px-5 py-2.5 text-sm font-semibold text-[#6957e8] hover:bg-[#f5f3ff]">
+                            + Add another option
                         </button>
                     </section>
 
-                    {/* Collaboration Settings */}
-                    <section className="rounded-2xl border border-[#ebe8f4] bg-white p-6 md:p-8">
-                        <h2 className="text-xl font-bold">Collaboration Settings</h2>
+                    <section className="rounded-2xl border bg-white p-6 md:p-7">
+                        <h2 className="text-lg font-bold">3. Who can see it?</h2>
 
-                        <div className="mt-6">
-                            <label className="mb-2 block text-sm font-semibold">
-                                Who can access this decision?
-                            </label>
-
-                            <select
-                                value={visibility}
-                                onChange={(e) => setVisibility(e.target.value)}
-                                className="w-full rounded-xl border border-[#e5e1f0] bg-white px-4 py-3 outline-none focus:border-[#6957e8]"
-                            >
-                                <option>Private</option>
-                                <option>Invite Only</option>
-                                <option>Public Community</option>
-                            </select>
-
-                            <p className="mt-2 text-xs text-[#9995aa]">
-                                You can configure access and invite members when backend
-                                integration is added.
-                            </p>
+                        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                            {[
+                                ["PRIVATE", "Private", "Only you can see this board."],
+                                ["PUBLIC", "Public", "Everyone on DecisionHub can see and vote."],
+                            ].map(([value, label, hint]) => (
+                                <button key={value} type="button" onClick={() => setVisibility(value)}
+                                        className={`rounded-xl border p-4 text-left transition ${
+                                            visibility === value ? "border-[#6957e8] bg-[#f5f3ff] ring-2 ring-purple-100" : "bg-white hover:border-[#6957e8]"
+                                        }`}>
+                                    <span className="block font-semibold">{label}</span>
+                                    <span className="mt-1 block text-sm text-[#85849c]">{hint}</span>
+                                </button>
+                            ))}
                         </div>
                     </section>
+                </div>
 
-                    {/* Submit */}
-                    <div>
-                        {message && (
-                            <p className="mb-4 rounded-xl bg-purple-50 p-4 text-sm text-[#6957e8]">
-                                {message}
-                            </p>
-                        )}
-
-                        <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
-                            <Link
-                                to="/dashboard"
-                                className="rounded-xl border border-[#e5e1f0] bg-white px-7 py-4 text-center font-semibold text-[#77748d] hover:bg-gray-50"
-                            >
-                                Cancel
-                            </Link>
-
-                            <button
-                                type="submit"
-                                className="rounded-xl bg-[#6957e8] px-8 py-4 font-semibold text-white shadow-lg shadow-purple-200 hover:bg-[#5846d4]"
-                            >
-                                Create Decision Board →
-                            </button>
-                        </div>
+                {/* Right: summary and publish */}
+                <aside className="space-y-5 xl:sticky xl:top-8">
+                    <div className="rounded-2xl bg-[#100f24] p-6 text-white">
+                        <p className="text-xs font-bold tracking-widest text-[#ffba45]">PREVIEW</p>
+                        <span className="mt-4 inline-block rounded-lg bg-white/10 px-3 py-1 text-xs font-bold uppercase">
+                            {categoryLabel(category)}
+                        </span>
+                        <h3 className="mt-3 break-words text-xl font-semibold">{title.trim() || "Your decision title"}</h3>
+                        <ul className="mt-4 space-y-2 text-sm text-white/80">
+                            {filledOptions.length === 0 && <li className="text-white/50">Your options will appear here</li>}
+                            {filledOptions.map((o, i) => (
+                                <li key={i} className="rounded-lg bg-white/10 px-3 py-2">{o}</li>
+                            ))}
+                        </ul>
+                        <p className="mt-4 text-xs text-white/60">
+                            {filledOptions.length} option{filledOptions.length === 1 ? "" : "s"} · {visibility === "PUBLIC" ? "Public" : "Private"}
+                        </p>
                     </div>
-                </form>
-            </main>
-        </div>
+
+                    <div className="rounded-2xl border bg-white p-6">
+                        <label className="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)}
+                                   className="mt-1 h-4 w-4 accent-[#6957e8]" />
+                            <span>
+                                <span className="block font-semibold">Publish now</span>
+                                <span className="text-sm text-[#85849c]">
+                                    A board must be Active before people can vote. Untick to save it as a draft.
+                                </span>
+                            </span>
+                        </label>
+
+                        {error && <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+
+                        <button type="submit" disabled={loading}
+                                className="mt-5 w-full rounded-xl bg-[#6957e8] py-3.5 font-semibold text-white shadow-lg shadow-purple-200 hover:bg-[#5846d4] disabled:opacity-60">
+                            {loading ? step || "Saving..." : publish ? "Create and publish" : "Save as draft"}
+                        </button>
+                        <Link to="/decisions" className="mt-3 block text-center text-sm text-[#85849c] hover:text-[#6957e8]">Cancel</Link>
+                    </div>
+                </aside>
+            </form>
+        </WorkspaceLayout>
     );
 }

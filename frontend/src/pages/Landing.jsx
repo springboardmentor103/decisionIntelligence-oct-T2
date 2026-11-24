@@ -1,243 +1,125 @@
+import { Link, useNavigate } from "react-router-dom";
+import { authApi } from "../api";
+import { session } from "../api/client";
 
-import { Link } from "react-router-dom";
-
+/* Home page, laid out like the Figma design: light + navy blocks, ONE "Get started" button. */
 export default function Landing() {
+    const loggedIn = session.isLoggedIn();
+    const startLink = loggedIn ? "/dashboard" : "/login";
+    const navigate = useNavigate();
+
+    const logout = async () => {
+        await authApi.logout();
+        navigate("/login");
+    };
+
+    const logo = (
+        <Link to="/" className="flex items-center gap-2.5 text-lg font-extrabold">
+            <span className="grid h-[30px] w-[30px] place-items-center rounded-lg bg-[#6c5ce7] text-white">✓</span>
+            DecisionHub
+        </Link>
+    );
+
     return (
-        <div className="min-h-screen bg-[#f5f3fc] text-[#111126]">
+        <div className="min-h-screen bg-[#f5f4fc] text-[#17172b]">
 
-            {/* NAVBAR */}
-            <nav className="mx-auto flex max-w-[1380px] items-center justify-between px-6 py-6">
-
-                {/* LOGO */}
-                <Link to="/" className="flex items-center gap-3">
-
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#6957e8] text-3xl font-bold text-white">
-                        ✓
-                    </span>
-
-                    <span className="text-2xl font-bold">
-                        DecisionHub
-                    </span>
-
-                </Link>
-
-                {/* ONLY GET STARTED BUTTON */}
-                <Link
-                    to="/signup"
-                    className="rounded-xl bg-[#6957e8] px-7 py-5 font-bold text-white hover:bg-[#5846d4] transition"
-                >
-                    Get started
-                </Link>
-
+            {/* Top bar: logo + the only Get started button */}
+            <nav className="mx-auto flex h-20 max-w-[1180px] items-center justify-between px-7">
+                {logo}
+                <div className="flex items-center gap-5">
+                    {loggedIn && (
+                        <button type="button" onClick={logout} className="text-xs font-bold hover:text-[#6c5ce7]">
+                            Log out
+                        </button>
+                    )}
+                    <Link to={startLink}
+                          className="rounded-[10px] bg-[#6c5ce7] px-[17px] py-3 text-xs font-extrabold text-white transition hover:-translate-y-px hover:brightness-95">
+                        {loggedIn ? "Dashboard" : "Get started"}
+                    </Link>
+                </div>
             </nav>
 
-            {/* HERO SECTION */}
-            <section className="mx-auto grid max-w-[1380px] items-center gap-14 px-6 py-10 md:grid-cols-2 md:py-8">
-
-                {/* LEFT CONTENT */}
+            {/* Hero */}
+            <section className="mx-auto grid max-w-[1180px] items-center gap-12 px-7 pb-20 pt-10 md:min-h-[560px] md:grid-cols-[1.05fr_.95fr] md:gap-[70px] md:pt-12">
                 <div>
-
-                    <p className="mb-8 text-sm font-bold tracking-widest text-[#6957e8]">
-                        COLLABORATIVE DECISION-MAKING
-                    </p>
-
-                    <h1 className="text-5xl font-normal leading-tight tracking-tight md:text-7xl">
-                        Make better
-                        <br />
-                        decisions,
-                        <span className="block text-[#6957e8]">
-                            together.
-                        </span>
+                    <span className="text-[10px] font-extrabold uppercase tracking-[1px] text-[#6c5ce7]">
+                        Collaborative decision-making
+                    </span>
+                    <h1 className="mb-5 mt-3 text-[clamp(40px,6vw,78px)] font-extrabold leading-[1.04] tracking-[-2px] md:tracking-[-4px]">
+                        Make better decisions, <em className="not-italic text-[#6c5ce7]">together.</em>
                     </h1>
-
-                    <p className="mt-8 max-w-xl text-lg leading-relaxed text-[#85849c]">
+                    <p className="max-w-xl text-lg text-[#85859d]">
                         Compare your options and let friends or communities vote.
                     </p>
-
                 </div>
 
-                {/* RIGHT POLL CARD */}
-                <div className="rounded-[28px] border border-[#e5e1f0] bg-white p-8 shadow-2xl shadow-[#17152b]/10 md:p-11">
-
-                    <span className="rounded-lg bg-[#eeeaff] px-4 py-2 text-xs font-bold tracking-wider text-[#6957e8]">
-                        CAREER DECISION
+                <div className="rounded-[22px] border border-[#e6e4ef] bg-white p-[30px] shadow-[0_25px_60px_#37305d18] md:rotate-[1.5deg]">
+                    <span className="inline-block rounded-md bg-[#efedff] px-[9px] py-1.5 text-[10px] font-extrabold uppercase tracking-[1px] text-[#6c5ce7]">
+                        Career decision
                     </span>
+                    <h2 className="mb-1 mt-4 text-[22px] font-extrabold">Startup vs Corporate Job</h2>
+                    <p className="mb-7 text-xs text-[#85859d]">Which offer should I take as a fresher?</p>
 
-                    <h2 className="mt-8 text-2xl md:text-3xl font-medium">
-                        Startup vs Corporate Job
-                    </h2>
+                    <div className="mb-2 flex justify-between text-xs"><b>Join the startup</b><strong>54%</strong></div>
+                    <div className="h-[7px] overflow-hidden rounded-md bg-[#eceaf4]"><i className="block h-full w-[54%] rounded-md bg-[#6c5ce7]" /></div>
 
-                    <p className="mt-2 text-sm text-[#85849c]">
-                        Which offer should I take as a fresher?
-                    </p>
+                    <div className="mb-2 mt-4 flex justify-between text-xs"><b>Take the corporate offer</b><strong>46%</strong></div>
+                    <div className="h-[7px] overflow-hidden rounded-md bg-[#eceaf4]"><i className="block h-full w-[46%] rounded-md bg-[#ffba4a]" /></div>
 
-                    {/* OPTION 1 */}
-                    <div className="mt-12">
-
-                        <div className="flex justify-between font-semibold">
-                            <span>Join the startup</span>
-                            <span>54%</span>
-                        </div>
-
-                        <div className="mt-4 h-2 rounded-full bg-[#eeeaf5]">
-                            <div className="h-2 w-[54%] rounded-full bg-[#6957e8]" />
-                        </div>
-
-                    </div>
-
-                    {/* OPTION 2 */}
-                    <div className="mt-8">
-
-                        <div className="flex justify-between font-semibold">
-                            <span>Take the corporate offer</span>
-                            <span>46%</span>
-                        </div>
-
-                        <div className="mt-4 h-2 rounded-full bg-[#eeeaf5]">
-                            <div className="h-2 w-[46%] rounded-full bg-[#ffba45]" />
-                        </div>
-
-                    </div>
-
-                    {/* POLL DETAILS */}
-                    <p className="mt-9 text-sm text-[#85849c]">
-                        128 votes · 14 comments · closes in 2 days
-                    </p>
-
+                    <small className="mt-5 block text-[#85859d]">128 votes · 14 comments · closes in 2 days</small>
                 </div>
-
             </section>
 
-            {/* FEATURES SECTION */}
-            <section className="mx-auto grid max-w-[1380px] gap-5 px-6 py-16 md:grid-cols-3">
-
-                {/* FEATURE 1 */}
-                <div className="rounded-3xl bg-[#6957e8] p-9 text-white">
-
-                    <p className="text-sm font-bold">01</p>
-
-                    <h3 className="mt-10 text-3xl">
-                        Compare
-                    </h3>
-
-                    <p className="mt-3 text-white/80">
-                        Score your options side by side.
-                    </p>
-
-                </div>
-
-                {/* FEATURE 2 */}
-                <div className="rounded-3xl bg-[#111126] p-9 text-white">
-
-                    <p className="text-sm font-bold text-white/70">
-                        02
-                    </p>
-
-                    <h3 className="mt-10 text-3xl">
-                        Vote
-                    </h3>
-
-                    <p className="mt-3 text-white/75">
-                        Invite people and see results live.
-                    </p>
-
-                </div>
-
-                {/* FEATURE 3 */}
-                <div className="rounded-3xl bg-[#ffba45] p-9 text-[#111126]">
-
-                    <p className="text-sm font-bold">
-                        03
-                    </p>
-
-                    <h3 className="mt-10 text-3xl">
-                        Decide
-                    </h3>
-
-                    <p className="mt-3 text-[#111126]/75">
-                        Choose with confidence and advice.
-                    </p>
-
-                </div>
-
+            {/* Compare / Vote / Decide strip */}
+            <section className="mx-auto mb-20 grid max-w-[1120px] gap-4 px-5 md:grid-cols-3">
+                {[
+                    ["01", "Compare", "Score your options side by side.", "bg-[#6c5ce7] text-white"],
+                    ["02", "Vote", "Invite people and see results live.", "bg-[#101025] text-white"],
+                    ["03", "Decide", "Choose with confidence and advice.", "bg-[#ffba4a] text-[#101025]"],
+                ].map(([n, title, text, color]) => (
+                    <article key={n} className={`rounded-[18px] p-7 ${color}`}>
+                        <b className="text-[10px] opacity-70">{n}</b>
+                        <h3 className="mb-[7px] mt-6 text-[22px] font-extrabold">{title}</h3>
+                        <p className="text-xs opacity-80">{text}</p>
+                    </article>
+                ))}
             </section>
 
-            {/* HOW IT WORKS */}
-            <section className="mx-auto max-w-[1380px] px-6 py-20">
-
-                <p className="font-bold tracking-widest text-[#6957e8]">
-                    HOW IT WORKS
-                </p>
-
-                <h2 className="mt-6 text-4xl md:text-5xl">
+            {/* How it works */}
+            <section className="mx-auto max-w-[1120px] px-5 py-12 md:py-[70px]">
+                <span className="text-[10px] font-extrabold uppercase tracking-[1px] text-[#6c5ce7]">How it works</span>
+                <h2 className="mb-8 mt-2 max-w-[600px] text-[38px] font-extrabold leading-tight tracking-[-1.5px]">
                     From a hard choice to a clear answer
                 </h2>
-
-                <div className="mt-14 grid gap-5 md:grid-cols-3">
-
+                <div className="grid gap-4 md:grid-cols-3">
                     {[
-                        [
-                            "01",
-                            "Create",
-                            "Create your board and add the options you are considering."
-                        ],
-                        [
-                            "02",
-                            "Collaborate",
-                            "Invite trusted people or a community to weigh in."
-                        ],
-                        [
-                            "03",
-                            "Decide",
-                            "Combine votes, scores and discussion to decide confidently."
-                        ]
-                    ].map(([number, title, description]) => (
-
-                        <div
-                            key={number}
-                            className="rounded-3xl border border-[#e5e1f0] bg-white p-8"
-                        >
-
-                            <p className="text-xl font-bold text-[#6957e8]">
-                                {number}
-                            </p>
-
-                            <h3 className="mt-8 text-2xl">
-                                {title}
-                            </h3>
-
-                            <p className="mt-3 leading-relaxed text-[#85849c]">
-                                {description}
-                            </p>
-
-                        </div>
-
+                        ["Create", "Create your board and add the options you are considering."],
+                        ["Collaborate", "Invite trusted people or a community to weigh in."],
+                        ["Decide", "Combine votes, scores and discussion to decide confidently."],
+                    ].map(([title, text], i) => (
+                        <article key={title} className="rounded-[18px] border border-[#e6e4ef] bg-white p-[25px]">
+                            <span className="font-extrabold text-[#6c5ce7]">0{i + 1}</span>
+                            <h3 className="mb-2 mt-[30px] font-extrabold">{title}</h3>
+                            <p className="text-xs leading-relaxed text-[#85859d]">{text}</p>
+                        </article>
                     ))}
-
                 </div>
-
             </section>
 
-            {/* FINAL CTA SECTION */}
-            <section className="bg-[#111126] px-6 py-24 text-center text-white">
-
-                <h2 className="mx-auto max-w-3xl text-4xl leading-tight md:text-5xl">
+            {/* Closing band */}
+            <section className="mt-[70px] bg-[#101025] px-6 py-20 text-center text-white">
+                <h2 className="mx-auto mb-3 max-w-[600px] text-[34px] font-extrabold leading-tight tracking-[-1.5px] md:text-[38px]">
                     Your next big decision does not have to be a lonely one.
                 </h2>
-
-                <p className="mt-7 text-lg text-[#b5b2d0]">
-                    Start a board in minutes and bring in the people whose opinions you trust.
-                </p>
-
-                <Link
-                    to="/signup"
-                    className="mt-10 inline-block rounded-xl bg-[#6957e8] px-8 py-4 font-bold text-white hover:bg-[#5846d4] transition"
-                >
-                    Get started free
-                </Link>
-
+                <p className="text-[#aaa9c2]">Start a board in minutes and bring in the people whose opinions you trust.</p>
             </section>
 
+            {/* Footer (plain text, nothing clickable except the logo) */}
+            <footer className="flex flex-col items-center justify-between gap-4 bg-[#0b0b1d] px-6 py-[30px] text-white md:flex-row md:px-[max(24px,calc((100%-1120px)/2))]">
+                {logo}
+                <span className="text-[10px] text-[#88879e]">About · Features · Privacy · Terms · Contact</span>
+                <small className="text-[10px] text-[#88879e]">© {new Date().getFullYear()} DecisionHub</small>
+            </footer>
         </div>
     );
 }
