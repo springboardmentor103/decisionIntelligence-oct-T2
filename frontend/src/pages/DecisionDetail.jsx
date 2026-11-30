@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import WorkspaceLayout from "../components/WorkspaceLayout";
+import Comments from "../components/Comments";
 import { categoryLabel, decisionApi, pollApi, statusLabel } from "../api";
 import { errorMessage } from "../api/client";
 
@@ -276,7 +277,7 @@ export default function DecisionDetail() {
                     {comparison.options.map((o) => {
                         const entry = proCon[o.optionId] || { kind: "PRO", content: "" };
                         return (
-                            <div key={o.optionId} className="rounded-2xl bg-[#f7f5ff] p-5">
+                            <div key={o.optionId} className="min-w-0 rounded-2xl bg-[#f7f5ff] p-5">
                                 <h3 className="font-semibold">{o.name}</h3>
                                 {[["Pros", o.pros, "text-green-600"], ["Cons", o.cons, "text-red-500"]].map(([label, list, color]) => (
                                     <div key={label} className="mt-4">
@@ -296,14 +297,14 @@ export default function DecisionDetail() {
                                     </div>
                                 ))}
                                 {decision.owner && (
-                                    <div className="mt-4 flex gap-2">
+                                    <div className="mt-4 flex flex-wrap gap-2">
                                         <select value={entry.kind} onChange={(e) => setProCon((old) => ({ ...old, [o.optionId]: { ...entry, kind: e.target.value } }))}
                                                 className="rounded-lg border bg-white px-2 py-2 text-sm">
                                             <option value="PRO">Pro</option>
                                             <option value="CON">Con</option>
                                         </select>
                                         <input value={entry.content} onChange={(e) => setProCon((old) => ({ ...old, [o.optionId]: { ...entry, content: e.target.value } }))}
-                                               placeholder="Write a point" className="min-w-0 flex-1 rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#6957e8]" />
+                                               placeholder="Write a point" className="min-w-0 flex-[1_1_8rem] rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#6957e8]" />
                                         <button onClick={() => addProCon(o.optionId)} className="rounded-lg bg-[#6957e8] px-4 py-2 text-sm font-semibold text-white">Add</button>
                                     </div>
                                 )}
@@ -331,6 +332,9 @@ export default function DecisionDetail() {
                     ))}
                 </ul>
             </section>
+
+            {/* Discussion forum (Milestone 3) */}
+            <Comments decisionId={id} options={decision.options} />
 
             {/* Ranking */}
             {hasCriteria && (

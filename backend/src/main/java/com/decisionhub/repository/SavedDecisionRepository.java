@@ -14,4 +14,8 @@ public interface SavedDecisionRepository extends JpaRepository<SavedDecision, St
     List<SavedDecision> findByUserIdAndDecisionIdIn(String userId, Collection<String> decisionIds);
 
     Optional<SavedDecision> findByUserIdAndDecisionId(String userId, String decisionId);
+
+    List<SavedDecision> findByDecisionId(String decisionId);
+
+    long countByDecisionId(String decisionId);
 }
