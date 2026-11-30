@@ -14,6 +14,8 @@ import Communities from "./pages/Communities";
 import CommunityDetail from "./pages/CommunityDetail";
 import Notifications from "./pages/Notifications";
 import Reports from "./pages/Reports";
+import Analytics from "./pages/Analytics";
+import Moderation from "./pages/Moderation";
 import Profile from "./pages/Profile";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -35,6 +37,8 @@ function App() {
             <Route path="/communities/:id" element={secure(<CommunityDetail />)} />
             <Route path="/notifications" element={secure(<Notifications />)} />
             <Route path="/reports" element={secure(<Reports />)} />
+            <Route path="/analytics" element={secure(<Analytics />)} />
+            <Route path="/moderation" element={secure(<Moderation />)} />
             <Route path="/profile" element={secure(<Profile />)} />
 
             <Route path="*" element={<Navigate to="/" replace />} />

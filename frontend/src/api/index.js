@@ -91,4 +91,47 @@ export const communityApi = {
     get: (id) => unwrap(client.get(`/communities/${id}`)),
     members: (id) => unwrap(client.get(`/communities/${id}/members`)),
     decisions: (id) => unwrap(client.get(`/communities/${id}/decisions`)),
+    setMemberRole: (id, userId, role) => unwrap(client.patch(`/communities/${id}/members/${userId}/role`, { role })),
+    removeMember: (id, userId) => unwrap(client.delete(`/communities/${id}/members/${userId}`)),
 };
+
+/* ---------- notifications (Milestone 3) ---------- */
+export const notificationApi = {
+    list: (unreadOnly = false) => unwrap(client.get("/notifications", { params: { unreadOnly } })),
+    unreadCount: () => unwrap(client.get("/notifications/unread-count")).then((r) => r.unread),
+    markRead: (id) => unwrap(client.patch(`/notifications/${id}/read`)),
+    markAllRead: () => unwrap(client.patch("/notifications/read-all")),
+    remove: (id) => unwrap(client.delete(`/notifications/${id}`)),
+};
+
+/* ---------- comments, moderation, admin and analytics (Milestone 3) ---------- */
+export const commentApi = {
+    list: (decisionId) => unwrap(client.get(`/decisions/${decisionId}/comments`)),
+    create: (decisionId, body) => unwrap(client.post(`/decisions/${decisionId}/comments`, body)),
+    update: (id, content) => unwrap(client.put(`/comments/${id}`, { content })),
+    remove: (id) => unwrap(client.delete(`/comments/${id}`)),
+    like: (id) => unwrap(client.post(`/comments/${id}/like`)),
+    unlike: (id) => unwrap(client.delete(`/comments/${id}/like`)),
+    report: (id, reason) => unwrap(client.post(`/comments/${id}/report`, { reason })),
+};
+
+export const moderationApi = {
+    reports: (status) => unwrap(client.get("/moderation/reports", { params: status ? { status } : {} })),
+    resolve: (id, action) => unwrap(client.post(`/moderation/reports/${id}/resolve`, { action })),
+    auditLogs: (action) => unwrap(client.get("/admin/audit-logs", { params: action ? { action } : {} })),
+};
+
+export const adminApi = {
+    users: () => unwrap(client.get("/admin/users")),
+    setRole: (id, role) => unwrap(client.patch(`/admin/users/${id}/role`, { role })),
+};
+
+export const analyticsApi = {
+    me: () => unwrap(client.get("/analytics/me")),
+    decision: (id) => unwrap(client.get(`/analytics/decisions/${id}`)),
+    community: (id) => unwrap(client.get(`/analytics/communities/${id}`)),
+    platform: () => unwrap(client.get("/analytics/platform")),
+};
+
+/** Account roles of the logged-in user, e.g. ["USER", "ADMIN"]. */
+export const accountRoles = (user) => (user?.roles || []).map((r) => String(r).replace("ROLE_", ""));

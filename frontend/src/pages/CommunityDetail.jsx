@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { accountRoles } from "../api";
 import WorkspaceLayout from "../components/WorkspaceLayout";
 import { categoryLabel, communityApi, statusLabel } from "../api";
-import { errorMessage } from "../api/client";
+import { errorMessage, session } from "../api/client";
 
 /* One community: its details, members and the decisions shared with it. */
 export default function CommunityDetail() {
@@ -43,6 +44,27 @@ export default function CommunityDetail() {
         }
     };
 
+    const changeRole = async (member, role) => {
+        setError("");
+        try {
+            await communityApi.setMemberRole(id, member.userId, role);
+            await load();
+        } catch (e) {
+            setError(errorMessage(e));
+        }
+    };
+
+    const removeMember = async (member) => {
+        if (!window.confirm(`Remove ${member.fullName} from this community?`)) return;
+        setError("");
+        try {
+            await communityApi.removeMember(id, member.userId);
+            await load();
+        } catch (e) {
+            setError(errorMessage(e));
+        }
+    };
+
     if (loading) return <WorkspaceLayout><p className="text-[#85849c]">Loading...</p></WorkspaceLayout>;
 
     if (!community) {
@@ -55,6 +77,10 @@ export default function CommunityDetail() {
     }
 
     const joined = Boolean(community.myRole);
+    const me = session.user();
+    const siteAdmin = accountRoles(me).includes("ADMIN");
+    const canChangeRoles = community.myRole === "ADMIN" || siteAdmin;
+    const canRemove = community.myRole === "ADMIN" || community.myRole === "MODERATOR" || siteAdmin;
 
     return (
         <WorkspaceLayout>
@@ -107,7 +133,25 @@ export default function CommunityDetail() {
                                     </span>
                                     {m.fullName}
                                 </span>
-                                <span className="text-xs text-white/60">{m.role}</span>
+                                <span className="flex items-center gap-2">
+                                    {canChangeRoles && m.userId !== community.creatorId && m.userId !== me?.id ? (
+                                        <select value={m.role} onChange={(e) => changeRole(m, e.target.value)}
+                                                aria-label={`Role of ${m.fullName}`}
+                                                className="rounded-lg bg-white/10 px-2 py-1 text-xs text-white">
+                                            <option className="text-black" value="MEMBER">Member</option>
+                                            <option className="text-black" value="MODERATOR">Moderator</option>
+                                            <option className="text-black" value="ADMIN">Admin</option>
+                                        </select>
+                                    ) : (
+                                        <span className="text-xs text-white/60">{m.role}</span>
+                                    )}
+                                    {canRemove && m.userId !== community.creatorId && m.userId !== me?.id && (
+                                        <button type="button" onClick={() => removeMember(m)} aria-label={`Remove ${m.fullName}`}
+                                                className="rounded-lg px-2 py-1 text-xs text-red-300 hover:bg-white/10">
+                                            Remove
+                                        </button>
+                                    )}
+                                </span>
                             </li>
                         ))}
                     </ul>
