@@ -13,6 +13,7 @@ import com.decisionhub.entity.SavedDecision;
 import com.decisionhub.entity.User;
 import com.decisionhub.enums.Category;
 import com.decisionhub.enums.DecisionStatus;
+import com.decisionhub.enums.NotificationType;
 import com.decisionhub.enums.Visibility;
 import com.decisionhub.exception.BadRequestException;
 import com.decisionhub.exception.ResourceNotFoundException;
@@ -50,6 +51,7 @@ public class DecisionService {
     private final UserRepository userRepository;
     private final DecisionAccessService access;
     private final CurrentUserService currentUser;
+    private final NotificationService notifications;
 
     public DecisionService(DecisionRepository decisionRepository,
                            DecisionOptionRepository optionRepository,
@@ -58,7 +60,8 @@ public class DecisionService {
                            CommunityMemberRepository memberRepository,
                            UserRepository userRepository,
                            DecisionAccessService access,
-                           CurrentUserService currentUser) {
+                           CurrentUserService currentUser,
+                           NotificationService notifications) {
         this.decisionRepository = decisionRepository;
         this.optionRepository = optionRepository;
         this.savedRepository = savedRepository;
@@ -67,6 +70,7 @@ public class DecisionService {
         this.userRepository = userRepository;
         this.access = access;
         this.currentUser = currentUser;
+        this.notifications = notifications;
     }
 
     // ------------------------------------------------------------------ decisions
@@ -222,6 +226,18 @@ public class DecisionService {
                 poll.setClosedAt(now);
                 pollRepository.save(poll);
             }
+        }
+
+        // Followers (saved it / community members) hear about every change that matters to them.
+        if (to == DecisionStatus.ACTIVE || to == DecisionStatus.CLOSED || to == DecisionStatus.DECIDED) {
+            String what = switch (to) {
+                case ACTIVE -> "is now open for voting";
+                case CLOSED -> "has been closed";
+                default -> "has been decided";
+            };
+            notifications.notifyAll(notifications.followersOf(decision), user.getId(),
+                    NotificationType.DECISION_STATUS, "\"" + decision.getTitle() + "\" " + what,
+                    "Status changed from " + from + " to " + to + ".", "/decisions/" + decision.getId());
         }
         return single(decision, user);
     }

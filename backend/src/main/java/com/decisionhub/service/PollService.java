@@ -16,6 +16,7 @@ import com.decisionhub.entity.PollParticipation;
 import com.decisionhub.entity.User;
 import com.decisionhub.entity.Vote;
 import com.decisionhub.enums.DecisionStatus;
+import com.decisionhub.enums.NotificationType;
 import com.decisionhub.enums.PollType;
 import com.decisionhub.exception.BadRequestException;
 import com.decisionhub.exception.ConflictException;
@@ -54,6 +55,7 @@ public class PollService {
     private final DecisionOptionRepository decisionOptionRepository;
     private final DecisionAccessService access;
     private final CurrentUserService currentUser;
+    private final NotificationService notifications;
 
     public PollService(PollRepository pollRepository,
                        PollOptionRepository pollOptionRepository,
@@ -61,7 +63,8 @@ public class PollService {
                        PollParticipationRepository participationRepository,
                        DecisionOptionRepository decisionOptionRepository,
                        DecisionAccessService access,
-                       CurrentUserService currentUser) {
+                       CurrentUserService currentUser,
+                       NotificationService notifications) {
         this.pollRepository = pollRepository;
         this.pollOptionRepository = pollOptionRepository;
         this.voteRepository = voteRepository;
@@ -69,6 +72,7 @@ public class PollService {
         this.decisionOptionRepository = decisionOptionRepository;
         this.access = access;
         this.currentUser = currentUser;
+        this.notifications = notifications;
     }
 
     // ------------------------------------------------------------------ create / read / close
@@ -156,6 +160,13 @@ public class PollService {
             }
             pollOptionRepository.save(option);
         }
+
+        // Tell the followers of an active decision that there is a new poll to vote on.
+        if (DecisionStatus.ACTIVE.name().equals(decision.getStatus())) {
+            notifications.notifyAll(notifications.followersOf(decision), user.getId(),
+                    NotificationType.POLL_CREATED, "New poll on \"" + decision.getTitle() + "\"",
+                    poll.getQuestion(), "/decisions/" + decision.getId());
+        }
         return toResponse(poll, user);
     }
 
@@ -178,11 +189,16 @@ public class PollService {
     public PollResponse close(String email, String pollId) {
         User user = currentUser.require(email);
         Poll poll = findViewablePoll(pollId, user);
-        access.getOwned(poll.getDecisionId(), user);
+        Decision decision = access.getOwned(poll.getDecisionId(), user);
         if ("OPEN".equals(poll.getStatus())) {
             poll.setStatus("CLOSED");
             poll.setClosedAt(LocalDateTime.now(ZoneOffset.UTC));
             poll = pollRepository.save(poll);
+            // People who voted want to know the poll is finished and the results are final.
+            notifications.notifyAll(notifications.votersOf(poll.getId()), user.getId(),
+                    NotificationType.POLL_CLOSED, "A poll you voted in has closed",
+                    "\"" + poll.getQuestion() + "\" on \"" + decision.getTitle() + "\" is now closed.",
+                    "/decisions/" + decision.getId());
         }
         return toResponse(poll, user);
     }
