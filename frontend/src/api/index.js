@@ -1,4 +1,5 @@
-import client, { session } from "./client";
+import client, { rememberEmail, session } from "./client";
+import { clearCached } from "./pageCache";
 
 // Every backend answer looks like { success, message, data }. These helpers return only `data`.
 const unwrap = (promise) => promise.then((res) => res.data.data);
@@ -32,11 +33,13 @@ export const authApi = {
     login: async (email, password) => {
         const data = await unwrap(client.post("/auth/login", { email, password }));
         session.save(data);
+        rememberEmail(data?.user?.email || email);
         return data;
     },
     google: async (idToken) => {
         const data = await unwrap(client.post("/auth/google", { idToken }));
         session.save(data);
+        rememberEmail(data?.user?.email);
         return data;
     },
     logout: async () => {
@@ -48,17 +51,31 @@ export const authApi = {
         session.clear();
     },
     me: () => unwrap(client.get("/users/me")),
-    updateMe: (body) => unwrap(client.put("/users/me", body)),
+    updateMe: (body) => unwrap(client.put("/users/me", body)).finally(() => clearCached("profile")),
+    changePassword: (currentPassword, newPassword, confirmPassword) =>
+        unwrap(client.put("/users/me/password", { currentPassword, newPassword, confirmPassword })),
+    forgotPassword: (email) => unwrap(client.post("/auth/forgot-password", { email })),
+    resetPassword: (token, newPassword, confirmPassword) =>
+        unwrap(client.post("/auth/reset-password", { token, newPassword, confirmPassword })),
+};
+
+/* ---------- feedback ---------- */
+export const feedbackApi = {
+    send: (rating, category, message) => unwrap(client.post("/feedback", { rating, category, message })),
+    mine: () => unwrap(client.get("/feedback/mine")),
 };
 
 /* ---------- decisions ---------- */
 export const decisionApi = {
     list: (params) => unwrap(client.get("/decisions", { params })),
     get: (id) => unwrap(client.get(`/decisions/${id}`)),
-    create: (body) => unwrap(client.post("/decisions", body)),
-    remove: (id) => unwrap(client.delete(`/decisions/${id}`)),
-    setStatus: (id, status) => unwrap(client.patch(`/decisions/${id}/status`, { status })),
+    create: (body) => unwrap(client.post("/decisions", body)).finally(() => clearCached("boards")),
+    remove: (id) => unwrap(client.delete(`/decisions/${id}`)).finally(() => clearCached("boards")),
+    setStatus: (id, status) => unwrap(client.patch(`/decisions/${id}/status`, { status })).finally(() => clearCached("boards")),
     addOption: (id, name) => unwrap(client.post(`/decisions/${id}/options`, { name })),
+    addOptionFull: (id, body) => unwrap(client.post(`/decisions/${id}/options`, body)),
+    updateOption: (id, optionId, body) => unwrap(client.put(`/decisions/${id}/options/${optionId}`, body)),
+    removeOption: (id, optionId) => unwrap(client.delete(`/decisions/${id}/options/${optionId}`)),
     defaultCriteria: (id) => unwrap(client.post(`/decisions/${id}/criteria/defaults`)),
     saveScores: (id, optionId, scores) =>
         unwrap(client.put(`/decisions/${id}/options/${optionId}/scores`, { scores })),
@@ -75,6 +92,8 @@ export const decisionApi = {
 
 /* ---------- polls ---------- */
 export const pollApi = {
+    /** Every poll the user can see, each with its decision title (one request). */
+    all: () => unwrap(client.get("/polls")),
     forDecision: (decisionId) => unwrap(client.get(`/decisions/${decisionId}/polls`)),
     create: (decisionId, body) => unwrap(client.post(`/decisions/${decisionId}/polls`, body)),
     vote: (pollId, body) => unwrap(client.post(`/polls/${pollId}/votes`, body)),
@@ -93,6 +112,25 @@ export const communityApi = {
     decisions: (id) => unwrap(client.get(`/communities/${id}/decisions`)),
     setMemberRole: (id, userId, role) => unwrap(client.patch(`/communities/${id}/members/${userId}/role`, { role })),
     removeMember: (id, userId) => unwrap(client.delete(`/communities/${id}/members/${userId}`)),
+    remove: (id) => unwrap(client.delete(`/communities/${id}`)).finally(() => clearCached("communities")),
+    invite: (id, email) => unwrap(client.post(`/communities/${id}/invitations`, { email })),
+};
+
+/* ---------- invitations ---------- */
+export const invitationApi = {
+    forDecision: (decisionId) => unwrap(client.get(`/decisions/${decisionId}/invitations`)),
+    inviteToDecision: (decisionId, email) => unwrap(client.post(`/decisions/${decisionId}/invitations`, { email })),
+    cancel: (decisionId, invitationId) => unwrap(client.delete(`/decisions/${decisionId}/invitations/${invitationId}`)),
+    mine: () => unwrap(client.get("/invitations/me")),
+    // kind is "decisions" or "communities"
+    accept: (kind, id) => unwrap(client.post(`/invitations/${kind}/${id}/accept`)),
+    decline: (kind, id) => unwrap(client.post(`/invitations/${kind}/${id}/decline`)),
+};
+
+/* ---------- account ---------- */
+export const accountApi = {
+    votingHistory: () => unwrap(client.get("/users/me/voting-history")),
+    deactivate: (confirmation, password) => unwrap(client.post("/users/me/deactivate", { confirmation, password })),
 };
 
 /* ---------- notifications (Milestone 3) ---------- */

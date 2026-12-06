@@ -46,6 +46,13 @@ export const session = {
     },
 };
 
+/* The email used for the last successful login, so the login form can show it. Only the email is kept, never the password. */
+const LAST_EMAIL = "dh_last_email";
+export const lastEmail = () => read(LAST_EMAIL) || "";
+export const rememberEmail = (email) => {
+    if (email) write(LAST_EMAIL, email);
+};
+
 /* ---------- axios instance ---------- */
 const client = axios.create({
     baseURL: API_URL,

@@ -9,6 +9,18 @@
   ::before {
     border-color: #e5e1f0;
   }
+
+  /* Tailwind v4 no longer shows the pointer cursor on buttons; restore it. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
 }
 
 html {
@@ -24,4 +36,15 @@ body {
 #root {
   width: 100%;
   min-height: 100vh;
+}
+
+/* Hide scrollbars. Scrolling with the mouse wheel, touch and keyboard still works. */
+html,
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

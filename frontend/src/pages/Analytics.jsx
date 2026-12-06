@@ -3,6 +3,7 @@ import { accountRoles, analyticsApi, categoryLabel, communityApi, decisionApi, s
 import { errorMessage, session } from "../api/client";
 import { BarList, DayBars, Kpi, Panel } from "../components/StatBlocks";
 import WorkspaceLayout from "../components/WorkspaceLayout";
+import { getCached, setCached } from "../api/pageCache";
 
 /* Analytics: my activity, one decision, one community and (for admins) the whole platform. */
 export default function Analytics() {
@@ -41,26 +42,40 @@ export default function Analytics() {
     );
 }
 
-/* Loads one analytics call and shows loading / error text. */
+/* Loads one analytics call. Shows the last result straight away (if any) and refreshes it in the background. */
 function useAnalytics(load, key) {
     const [state, setState] = useState({ key: null, data: null, error: "" });
     useEffect(() => {
         if (!key) return undefined;
         let active = true;
         load()
-            .then((data) => active && setState({ key, data, error: "" }))
+            .then((data) => {
+                setCached(key, data);
+                if (active) setState({ key, data, error: "" });
+            })
             .catch((e) => active && setState({ key, data: null, error: errorMessage(e) }));
         return () => {
             active = false;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [key]);
-    const ready = state.key === key;
-    return { data: ready ? state.data : null, error: ready ? state.error : "", loading: Boolean(key) && !ready };
+    if (state.key === key) return { data: state.data, error: state.error, loading: false };
+    const cached = key ? getCached(key) : undefined;
+    if (cached) return { data: cached, error: "", loading: false };
+    return { data: null, error: "", loading: Boolean(key) };
 }
 
 function Status({ loading, error, children }) {
-    if (loading) return <p className="text-[#85849c]">Loading analytics...</p>;
+    if (loading) {
+        return (
+            <div className="animate-pulse" aria-label="Loading analytics">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-3xl border bg-white" />)}
+                </div>
+                <div className="mt-5 h-56 rounded-3xl border bg-white" />
+            </div>
+        );
+    }
     if (error) return <p className="rounded-xl bg-red-50 p-4 text-sm text-red-600">{error}</p>;
     return children;
 }
