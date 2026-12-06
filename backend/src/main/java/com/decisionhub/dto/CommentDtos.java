@@ -18,7 +18,9 @@ public final class CommentDtos {
             @Size(max = 2000, message = "Comment must be at most 2000 characters")
             String content,
             String parentId,
-            String optionId) {
+            String optionId,
+            /** COMMENT (default), SUGGESTION, ADVICE or EXPERT_RECOMMENDATION (moderators and admins only). */
+            String commentType) {
     }
 
     public record UpdateCommentRequest(
@@ -33,6 +35,7 @@ public final class CommentDtos {
             String decisionId,
             String optionId,
             String parentId,
+            String commentType,
             String authorId,
             String authorName,
             String content,

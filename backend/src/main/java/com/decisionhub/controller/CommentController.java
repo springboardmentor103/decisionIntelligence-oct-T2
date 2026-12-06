@@ -36,8 +36,9 @@ public class CommentController {
     @GetMapping("/decisions/{decisionId}/comments")
     public ApiResponse<List<CommentResponse>> list(Authentication authentication,
                                                    @PathVariable String decisionId,
-                                                   @RequestParam(required = false) String optionId) {
-        return ApiResponse.ok(commentService.list(authentication.getName(), decisionId, optionId));
+                                                   @RequestParam(required = false) String optionId,
+                                                   @RequestParam(required = false) String type) {
+        return ApiResponse.ok(commentService.list(authentication.getName(), decisionId, optionId, type));
     }
 
     @PostMapping("/decisions/{decisionId}/comments")

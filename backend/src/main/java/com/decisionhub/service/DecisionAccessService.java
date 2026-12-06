@@ -6,6 +6,7 @@ import com.decisionhub.enums.DecisionStatus;
 import com.decisionhub.enums.Visibility;
 import com.decisionhub.exception.ResourceNotFoundException;
 import com.decisionhub.repository.CommunityMemberRepository;
+import com.decisionhub.repository.DecisionInvitationRepository;
 import com.decisionhub.repository.DecisionRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -16,13 +17,17 @@ public class DecisionAccessService {
 
     private final DecisionRepository decisionRepository;
     private final CommunityMemberRepository memberRepository;
+    private final DecisionInvitationRepository invitationRepository;
 
-    public DecisionAccessService(DecisionRepository decisionRepository, CommunityMemberRepository memberRepository) {
+    public DecisionAccessService(DecisionRepository decisionRepository,
+                                 CommunityMemberRepository memberRepository,
+                                 DecisionInvitationRepository invitationRepository) {
         this.decisionRepository = decisionRepository;
         this.memberRepository = memberRepository;
+        this.invitationRepository = invitationRepository;
     }
 
-    /** The owner sees everything. Others see only published (not DRAFT) public or community decisions. */
+    /** The owner sees everything. Others see only published (not DRAFT) public decisions, decisions of their communities, or decisions they were invited to. */
     public boolean canView(Decision decision, User user) {
         if (decision.getOwnerId().equals(user.getId())) {
             return true;
@@ -33,9 +38,13 @@ public class DecisionAccessService {
         if (Visibility.PUBLIC.name().equals(decision.getVisibility())) {
             return true;
         }
-        return Visibility.COMMUNITY.name().equals(decision.getVisibility())
+        if (Visibility.COMMUNITY.name().equals(decision.getVisibility())
                 && decision.getCommunityId() != null
-                && memberRepository.existsByCommunityIdAndUserId(decision.getCommunityId(), user.getId());
+                && memberRepository.existsByCommunityIdAndUserId(decision.getCommunityId(), user.getId())) {
+            return true;
+        }
+        // Someone invited to a (private) decision may see it and vote, unless they declined.
+        return invitationRepository.existsByDecisionIdAndInviteeIdAndStatusNot(decision.getId(), user.getId(), "DECLINED");
     }
 
     /** Returns 404 (not 403) when the user may not see it, so private decisions stay hidden. */

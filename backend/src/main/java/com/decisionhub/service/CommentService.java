@@ -9,6 +9,8 @@ import com.decisionhub.entity.CommentLike;
 import com.decisionhub.entity.Decision;
 import com.decisionhub.entity.DecisionOption;
 import com.decisionhub.entity.User;
+import com.decisionhub.enums.CommentType;
+import com.decisionhub.util.EnumParser;
 import com.decisionhub.enums.NotificationType;
 import com.decisionhub.exception.BadRequestException;
 import com.decisionhub.exception.ResourceNotFoundException;
@@ -67,10 +69,18 @@ public class CommentService {
 
     /** All comments of a decision as a thread: top-level comments, each with its replies. */
     @Transactional(readOnly = true)
-    public List<CommentResponse> list(String email, String decisionId, String optionId) {
+    public List<CommentResponse> list(String email, String decisionId, String optionId, String type) {
         User user = currentUser.require(email);
         Decision decision = access.getViewable(decisionId, user);
         List<Comment> all = commentRepository.findByDecisionIdOrderByCreatedAtAsc(decisionId);
+        if (type != null && !type.isBlank()) {
+            // Keep the wanted kind of top-level comments together with all replies (replies are COMMENT by default).
+            String wanted = EnumParser.parse(CommentType.class, type, "comment type").name();
+            java.util.Set<String> keep = all.stream()
+                    .filter(c -> c.getParentId() == null && wanted.equals(c.getCommentType()))
+                    .map(Comment::getId).collect(java.util.stream.Collectors.toSet());
+            all = all.stream().filter(c -> c.getParentId() == null ? keep.contains(c.getId()) : keep.contains(c.getParentId())).toList();
+        }
         return buildThread(all, decision, user, optionId);
     }
 
@@ -103,7 +113,16 @@ public class CommentService {
             optionId = option.getId();
         }
 
+        CommentType type = request.commentType() == null || request.commentType().isBlank()
+                ? CommentType.COMMENT
+                : EnumParser.parse(CommentType.class, request.commentType(), "comment type");
+        if (type == CommentType.EXPERT_RECOMMENDATION
+                && !(roles.isSiteModerator(user) || roles.isCommunityManager(decision.getCommunityId(), user.getId()))) {
+            throw new BadRequestException("Only moderators and administrators can post expert recommendations");
+        }
+
         Comment comment = new Comment();
+        comment.setCommentType(type.name());
         comment.setDecisionId(decisionId);
         comment.setAuthorId(user.getId());
         comment.setContent(request.content().trim());
@@ -271,7 +290,8 @@ public class CommentService {
         boolean edited = c.getUpdatedAt() != null && c.getCreatedAt() != null
                 && c.getUpdatedAt().isAfter(c.getCreatedAt().plusSeconds(1));
         return new CommentResponse(
-                c.getId(), c.getDecisionId(), c.getOptionId(), c.getParentId(), c.getAuthorId(),
+                c.getId(), c.getDecisionId(), c.getOptionId(), c.getParentId(),
+                c.getCommentType() == null ? "COMMENT" : c.getCommentType(), c.getAuthorId(),
                 names.get(c.getAuthorId()),
                 c.isDeleted() ? "[This comment was removed]" : c.getContent(),
                 c.isDeleted(), edited && !c.isDeleted(),

@@ -40,6 +40,7 @@ public class CommunityService {
     private final DecisionAccessService access;
     private final DecisionService decisionService;
     private final CurrentUserService currentUser;
+    private final RoleAccessService roles;
 
     public CommunityService(CommunityRepository communityRepository,
                             CommunityMemberRepository memberRepository,
@@ -47,7 +48,8 @@ public class CommunityService {
                             UserRepository userRepository,
                             DecisionAccessService access,
                             DecisionService decisionService,
-                            CurrentUserService currentUser) {
+                            CurrentUserService currentUser,
+                            RoleAccessService roles) {
         this.communityRepository = communityRepository;
         this.memberRepository = memberRepository;
         this.decisionRepository = decisionRepository;
@@ -55,6 +57,31 @@ public class CommunityService {
         this.access = access;
         this.decisionService = decisionService;
         this.currentUser = currentUser;
+        this.roles = roles;
+    }
+
+    /**
+     * Deletes a community. Only its creator or a site admin may do it. Members and invitations go with it;
+     * decisions that were posted in it are kept and become private decisions of their owners.
+     */
+    @Transactional
+    public void delete(String email, String communityId) {
+        User user = currentUser.require(email);
+        Community community = communityRepository.findById(communityId)
+                .orElseThrow(() -> new ResourceNotFoundException("Community not found"));
+        if (!community.getCreatorId().equals(user.getId()) && !roles.isSiteAdmin(user)) {
+            throw new org.springframework.security.access.AccessDeniedException("Only the creator or an admin can delete this community");
+        }
+        List<Decision> posted = decisionRepository.findByCommunityIdOrderByCreatedAtDesc(communityId);
+        for (Decision d : posted) {
+            d.setCommunityId(null);
+            if ("COMMUNITY".equals(d.getVisibility())) {
+                d.setVisibility("PRIVATE");
+            }
+        }
+        decisionRepository.saveAll(posted);
+        decisionRepository.flush();
+        communityRepository.delete(community);
     }
 
     @Transactional

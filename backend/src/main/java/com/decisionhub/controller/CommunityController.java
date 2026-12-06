@@ -57,6 +57,12 @@ public class CommunityController {
         return ApiResponse.ok("You joined the community", communityService.join(authentication.getName(), id));
     }
 
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(Authentication authentication, @PathVariable String id) {
+        communityService.delete(authentication.getName(), id);
+        return ApiResponse.ok("Community deleted", null);
+    }
+
     @DeleteMapping("/{id}/leave")
     public ApiResponse<Void> leave(Authentication authentication, @PathVariable String id) {
         communityService.leave(authentication.getName(), id);
