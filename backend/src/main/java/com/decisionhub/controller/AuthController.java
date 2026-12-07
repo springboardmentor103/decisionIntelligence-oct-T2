@@ -2,11 +2,14 @@ package com.decisionhub.controller;
 
 import com.decisionhub.dto.ApiResponse;
 import com.decisionhub.dto.AuthResponse;
+import com.decisionhub.dto.ForgotPasswordRequest;
 import com.decisionhub.dto.GoogleLoginRequest;
 import com.decisionhub.dto.LoginRequest;
 import com.decisionhub.dto.RefreshTokenRequest;
 import com.decisionhub.dto.RegisterRequest;
+import com.decisionhub.dto.ResetPasswordRequest;
 import com.decisionhub.service.AuthService;
+import com.decisionhub.service.PasswordResetService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,9 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, PasswordResetService passwordResetService) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping("/register")
@@ -51,5 +56,19 @@ public class AuthController {
     public ApiResponse<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
         authService.logout(request.refreshToken());
         return ApiResponse.ok("Logged out", null);
+    }
+
+    /** Step 1 of "Forgot password". The answer is the same whether or not the email has an account. */
+    @PostMapping("/forgot-password")
+    public ApiResponse<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordResetService.requestReset(request.email());
+        return ApiResponse.ok("If an account exists for that email, a reset link has been sent.", null);
+    }
+
+    /** Step 2: body is { token, newPassword, confirmPassword } using the token from the emailed link. */
+    @PostMapping("/reset-password")
+    public ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request);
+        return ApiResponse.ok("Password has been reset. Please log in with your new password.", null);
     }
 }

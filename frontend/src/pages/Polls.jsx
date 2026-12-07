@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import WorkspaceLayout from "../components/WorkspaceLayout";
-import { decisionApi, pollApi } from "../api";
+import { pollApi } from "../api";
+import { fetchPollsPage, getCached, setCached } from "../api/pageData";
 import { errorMessage, session } from "../api/client";
 
 const POLL_TYPES = [
@@ -17,12 +18,14 @@ function PollCard({ poll, onChanged }) {
 
     const [picked, setPicked] = useState([]); // option ids (single / multiple)
     const [ratings, setRatings] = useState({}); // { optionId: 1-5 }
-    const [results, setResults] = useState(null);
+    const [results, setResults] = useState(() => getCached(`results:${poll.id}`) || null);
     const [error, setError] = useState("");
 
     const loadResults = useCallback(async () => {
         try {
-            setResults(await pollApi.results(poll.id));
+            const fresh = await pollApi.results(poll.id);
+            setCached(`results:${poll.id}`, fresh);
+            setResults(fresh);
         } catch (e) {
             setError(errorMessage(e));
         }
@@ -153,9 +156,11 @@ function PollCard({ poll, onChanged }) {
 }
 
 export default function Polls() {
-    const [polls, setPolls] = useState([]);
-    const [decisions, setDecisions] = useState([]);
-    const [loading, setLoading] = useState(true);
+    // Open with the last loaded polls at once (if any) and refresh them in the background.
+    const cachedPage = getCached("polls-page");
+    const [polls, setPolls] = useState(cachedPage?.polls || []);
+    const [decisions, setDecisions] = useState(cachedPage?.decisions || []);
+    const [loading, setLoading] = useState(!cachedPage);
     const [showForm, setShowForm] = useState(false);
 
     const [decisionId, setDecisionId] = useState("");
@@ -170,19 +175,10 @@ export default function Polls() {
 
     const load = useCallback(async () => {
         try {
-            const all = await decisionApi.list();
-            setDecisions(all);
-
-            // The backend lists polls per decision, so we ask for each decision.
-            const groups = await Promise.all(
-                all.map((d) =>
-                    pollApi
-                        .forDecision(d.id)
-                        .then((list) => list.map((p) => ({ ...p, decisionTitle: d.title })))
-                        .catch(() => [])
-                )
-            );
-            setPolls(groups.flat().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)));
+            const page = await fetchPollsPage();
+            setCached("polls-page", page);
+            setDecisions(page.decisions);
+            setPolls(page.polls);
         } catch (e) {
             setError(errorMessage(e));
         } finally {
@@ -253,7 +249,7 @@ export default function Polls() {
                             setError("");
                             if (!decisionId && active.length > 0) setDecisionId(active[0].id);
                         }}
-                        className="rounded-xl bg-[#6957e8] px-6 py-4 font-semibold text-white hover:bg-[#5846d4]"
+                        className="inline-flex items-center self-start rounded-xl bg-[#6957e8] px-6 py-3.5 font-semibold text-white hover:bg-[#5846d4]"
                     >
                         + Create Poll
                     </button>
@@ -360,7 +356,11 @@ export default function Polls() {
                         <p className="mt-1 text-sm text-[#85849c]">Vote, close and monitor your polls.</p>
                     </div>
 
-                    {loading && <p className="text-[#85849c]">Loading polls...</p>}
+                    {loading && (
+                        <div className="animate-pulse space-y-4" aria-label="Loading polls">
+                            {[0, 1, 2].map((i) => <div key={i} className="h-40 rounded-3xl border bg-white" />)}
+                        </div>
+                    )}
                     {!loading && polls.length === 0 && <p className="text-[#85849c]">No polls yet. Click "+ Create Poll" to add one.</p>}
 
                     <div className="grid gap-5 lg:grid-cols-2">

@@ -2,9 +2,11 @@ package com.decisionhub.controller;
 
 import com.decisionhub.dto.ApiResponse;
 import com.decisionhub.dto.PollDtos.CreatePollRequest;
+import com.decisionhub.dto.PollDtos.PollOverviewItem;
 import com.decisionhub.dto.PollDtos.PollResponse;
 import com.decisionhub.dto.PollDtos.ResultsResponse;
 import com.decisionhub.dto.PollDtos.VoteRequest;
+import com.decisionhub.service.PollOverviewService;
 import com.decisionhub.service.PollService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -26,9 +28,17 @@ import java.util.List;
 public class PollController {
 
     private final PollService pollService;
+    private final PollOverviewService pollOverviewService;
 
-    public PollController(PollService pollService) {
+    public PollController(PollService pollService, PollOverviewService pollOverviewService) {
         this.pollService = pollService;
+        this.pollOverviewService = pollOverviewService;
+    }
+
+    /** Every poll the logged-in user can see, newest first, each with its decision title. */
+    @GetMapping("/polls")
+    public ApiResponse<List<PollOverviewItem>> all(Authentication authentication) {
+        return ApiResponse.ok(pollOverviewService.all(authentication.getName()));
     }
 
     @PostMapping("/decisions/{decisionId}/polls")

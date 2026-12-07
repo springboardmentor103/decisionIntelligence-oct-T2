@@ -98,14 +98,14 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         String email = normalizeEmail(request.email());
-        try {
-            authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, request.password()));
-        } catch (AuthenticationException ex) {
-            throw new UnauthorizedException("Invalid email or password");
-        }
-
+        // One database lookup and one password check (the old route loaded the user twice).
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
+        if (!user.isEnabled()
+                || user.getPasswordHash() == null
+                || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new UnauthorizedException("Invalid email or password");
+        }
         return buildAuthResponse(user);
     }
 

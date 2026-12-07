@@ -2,8 +2,22 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import WorkspaceLayout from "../components/WorkspaceLayout";
 import Comments from "../components/Comments";
-import { categoryLabel, decisionApi, pollApi, statusLabel } from "../api";
+import InviteBox from "../components/InviteBox";
+import { categoryLabel, decisionApi, statusLabel } from "../api";
 import { errorMessage } from "../api/client";
+import { decisionKey, fetchDecisionBundle, getCached, setCached } from "../api/pageData";
+
+/* { optionId: { criterionId: score } } filled from the scores already saved in the database. */
+function scoresFrom(comparison) {
+    const filled = {};
+    (comparison?.options || []).forEach((option) => {
+        filled[option.optionId] = {};
+        option.scores.forEach((s) => {
+            filled[option.optionId][s.criterionId] = s.score;
+        });
+    });
+    return filled;
+}
 
 export default function DecisionDetail() {
     const { id } = useParams();
@@ -11,13 +25,15 @@ export default function DecisionDetail() {
     const location = useLocation();
     const arrived = location.state || {};
 
-    const [decision, setDecision] = useState(null);
-    const [comparison, setComparison] = useState(null);
-    const [scores, setScores] = useState({}); // { optionId: { criterionId: score } }
-    const [loading, setLoading] = useState(true);
+    // Open with the last loaded data at once (if any) and refresh it in the background.
+    const cached = getCached(decisionKey(id));
+    const [decision, setDecision] = useState(cached?.decision || null);
+    const [comparison, setComparison] = useState(cached?.comparison || null);
+    const [scores, setScores] = useState(() => scoresFrom(cached?.comparison)); // { optionId: { criterionId: score } }
+    const [loading, setLoading] = useState(!cached);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
-    const [polls, setPolls] = useState([]);
+    const [polls, setPolls] = useState(cached?.polls || []);
     const [editing, setEditing] = useState(false);
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
@@ -25,20 +41,12 @@ export default function DecisionDetail() {
 
     const load = useCallback(async () => {
         try {
-            const [d, c] = await Promise.all([decisionApi.get(id), decisionApi.comparison(id)]);
-            setDecision(d);
-            setComparison(c);
-            setPolls(await pollApi.forDecision(id).catch(() => []));
-
-            // Fill the score boxes with the scores already saved in the database.
-            const filled = {};
-            c.options.forEach((option) => {
-                filled[option.optionId] = {};
-                option.scores.forEach((s) => {
-                    filled[option.optionId][s.criterionId] = s.score;
-                });
-            });
-            setScores(filled);
+            const bundle = await fetchDecisionBundle(id);
+            setCached(decisionKey(id), bundle);
+            setDecision(bundle.decision);
+            setComparison(bundle.comparison);
+            setPolls(bundle.polls);
+            setScores(scoresFrom(bundle.comparison));
         } catch (e) {
             setError(errorMessage(e));
         } finally {
@@ -111,7 +119,18 @@ export default function DecisionDetail() {
     };
 
     if (loading) {
-        return <WorkspaceLayout><p className="text-[#85849c]">Loading...</p></WorkspaceLayout>;
+        return (
+            <WorkspaceLayout>
+                <div className="animate-pulse" aria-label="Loading decision">
+                    <div className="h-8 w-2/3 rounded-xl bg-white" />
+                    <div className="mt-4 h-5 w-1/3 rounded-xl bg-white" />
+                    <div className="mt-8 grid gap-5 md:grid-cols-2">
+                        {[0, 1].map((i) => <div key={i} className="h-56 rounded-3xl border bg-white" />)}
+                    </div>
+                    <div className="mt-6 h-64 rounded-3xl border bg-white" />
+                </div>
+            </WorkspaceLayout>
+        );
     }
 
     if (!decision) {
@@ -332,6 +351,8 @@ export default function DecisionDetail() {
                     ))}
                 </ul>
             </section>
+
+            {decision.owner && <InviteBox kind="decision" targetId={id} />}
 
             {/* Discussion forum (Milestone 3) */}
             <Comments decisionId={id} options={decision.options} />

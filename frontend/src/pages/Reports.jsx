@@ -40,16 +40,16 @@ export default function Reports() {
 
                 {error && <p className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-600">{error}</p>}
 
-                <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+                <div className="mt-8 grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-4">
                     {REPORTS.map((report) => (
-                        <div key={report[0]} className="rounded-3xl border bg-white p-7">
-                            <h2 className="text-xl font-semibold">{report[0]}</h2>
-                            <p className="mt-2 min-h-16 text-sm text-[#85849c]">{report[1]}</p>
-                            <div className="mt-5 flex gap-3">
+                        <div key={report[0]} className="flex h-full flex-col rounded-3xl border bg-white p-7">
+                            <h2 className="min-h-14 text-xl font-semibold">{report[0]}</h2>
+                            <p className="mt-2 flex-1 text-sm text-[#85849c]">{report[1]}</p>
+                            <div className="mt-5 flex gap-3 pt-1">
                                 <button disabled={busy === report[0]} onClick={() => generate(report, "pdf")}
-                                        className="rounded-xl border px-5 py-3 font-semibold hover:border-[#6957e8] disabled:opacity-60">PDF</button>
+                                        className="flex-1 rounded-xl border px-5 py-3 font-semibold hover:border-[#6957e8] disabled:opacity-60">PDF</button>
                                 <button disabled={busy === report[0]} onClick={() => generate(report, "excel")}
-                                        className="rounded-xl border px-5 py-3 font-semibold hover:border-[#6957e8] disabled:opacity-60">Excel</button>
+                                        className="flex-1 rounded-xl border px-5 py-3 font-semibold hover:border-[#6957e8] disabled:opacity-60">Excel</button>
                             </div>
                         </div>
                     ))}

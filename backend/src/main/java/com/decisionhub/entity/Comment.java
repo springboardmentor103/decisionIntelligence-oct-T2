@@ -27,6 +27,17 @@ public class Comment extends BaseEntity {
     @Column(name = "deleted", nullable = false)
     private boolean deleted;
 
+    @Column(name = "comment_type", length = 30, nullable = false)
+    private String commentType = "COMMENT";
+
+    public String getCommentType() {
+        return commentType;
+    }
+
+    public void setCommentType(String commentType) {
+        this.commentType = commentType;
+    }
+
     public String getDecisionId() {
         return decisionId;
     }

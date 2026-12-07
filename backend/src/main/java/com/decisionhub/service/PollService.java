@@ -179,6 +179,19 @@ public class PollService {
                 .toList();
     }
 
+    /** Polls of several decisions at once. The caller must pass only decisions the user may already see. */
+    @Transactional(readOnly = true)
+    public List<PollResponse> listForViewableDecisions(String email, java.util.Collection<String> decisionIds) {
+        if (decisionIds.isEmpty()) {
+            return List.of();
+        }
+        User user = currentUser.require(email);
+        return pollRepository.findByDecisionIdIn(decisionIds).stream()
+                .sorted(java.util.Comparator.comparing(Poll::getCreatedAt, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())))
+                .map(p -> toResponse(p, user))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public PollResponse get(String email, String pollId) {
         User user = currentUser.require(email);

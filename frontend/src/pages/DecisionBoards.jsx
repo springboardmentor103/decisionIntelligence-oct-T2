@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import WorkspaceLayout from "../components/WorkspaceLayout";
 import { categoryLabel, decisionApi, statusLabel } from "../api";
 import { errorMessage } from "../api/client";
+import { getCached, setCached } from "../api/pageCache";
+import { prefetchDecision, warmOn } from "../api/pageData";
 
 const FILTERS = [
     ["All", null],
@@ -21,16 +23,20 @@ const STATUS_STYLE = {
 
 export default function DecisionBoards() {
     const navigate = useNavigate();
-    const [boards, setBoards] = useState([]);
+    // Show the last loaded boards straight away, then refresh them in the background.
+    const [boards, setBoards] = useState(() => getCached("boards") || []);
     const [filter, setFilter] = useState("All");
     const [search, setSearch] = useState("");
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => !getCached("boards"));
     const [error, setError] = useState("");
 
     useEffect(() => {
         decisionApi
             .list()
-            .then(setBoards)
+            .then((list) => {
+                setCached("boards", list);
+                setBoards(list);
+            })
             .catch((e) => setError(errorMessage(e)))
             .finally(() => setLoading(false));
     }, []);
@@ -69,7 +75,11 @@ export default function DecisionBoards() {
                 />
             </div>
 
-            {loading && <p className="mt-8 text-[#85849c]">Loading decisions...</p>}
+            {loading && (
+                <div className="mt-6 grid animate-pulse gap-5 md:grid-cols-2 xl:grid-cols-3" aria-label="Loading decisions">
+                    {[0, 1, 2].map((i) => <div key={i} className="h-52 rounded-3xl border bg-white" />)}
+                </div>
+            )}
             {error && <p className="mt-8 rounded-xl bg-red-50 p-4 text-sm text-red-600">{error}</p>}
             {!loading && !error && visible.length === 0 && (
                 <p className="mt-8 text-[#85849c]">No decision boards yet. Click "+ New board" to create one.</p>
@@ -89,7 +99,7 @@ export default function DecisionBoards() {
                             <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${STATUS_STYLE[board.status] || "bg-gray-100"}`}>
                                 {statusLabel(board.status)}
                             </span>
-                            <button onClick={() => navigate(`/decisions/${board.id}`)}
+                            <button {...warmOn(() => prefetchDecision(board.id))} onClick={() => navigate(`/decisions/${board.id}`)}
                                     className="rounded-xl border px-5 py-2.5 text-sm font-semibold hover:border-[#6957e8] hover:text-[#6957e8]">
                                 View details
                             </button>

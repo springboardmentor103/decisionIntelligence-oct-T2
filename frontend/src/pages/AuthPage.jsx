@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "../api";
-import { errorMessage, session } from "../api/client";
+import { API_URL, errorMessage, lastEmail, session } from "../api/client";
 import GoogleButton from "../components/GoogleButton";
 
 const inputClass =
@@ -13,11 +13,16 @@ export default function AuthPage({ initialMode = "login" }) {
     const navigate = useNavigate();
     const [mode, setMode] = useState(initialMode);
     const [fullName, setFullName] = useState("");
-    const [email, setEmail] = useState("");
+    const [email, setEmail] = useState(initialMode === "login" ? lastEmail() : "");
     const [password, setPassword] = useState("");
     const [confirm, setConfirm] = useState("");
     const [message, setMessage] = useState("");
     const [loading, setLoading] = useState(false);
+
+    // Wake the backend and the database while the person types, so pressing "Log in" is quick.
+    useEffect(() => {
+        fetch(`${API_URL}/health`).catch(() => {});
+    }, []);
 
     const isLogin = mode === "login";
     const [current, setCurrent] = useState(session.user());
@@ -32,6 +37,9 @@ export default function AuthPage({ initialMode = "login" }) {
     const switchMode = (next) => {
         setMode(next);
         setMessage("");
+        setEmail(next === "login" ? lastEmail() : "");
+        setPassword("");
+        setConfirm("");
         navigate(next === "login" ? "/login" : "/signup", { replace: true });
     };
 
@@ -151,21 +159,27 @@ export default function AuthPage({ initialMode = "login" }) {
 
                         <div>
                             <label className={labelClass}>Email address</label>
-                            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                                   placeholder="Enter your email" required className={inputClass} />
+                            <input type="email" name="dh-email" value={email} onChange={(e) => setEmail(e.target.value)}
+                                   placeholder="Enter your email" required autoComplete="off" className={inputClass} />
                         </div>
 
                         <div className={isLogin ? "" : "grid grid-cols-2 gap-3"}>
                             <div>
                                 <label className={labelClass}>Password</label>
-                                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                                <input type="password" name="dh-password" value={password} onChange={(e) => setPassword(e.target.value)}
+                                       autoComplete="new-password"
                                        placeholder={isLogin ? "Enter your password" : "Create a password"}
                                        minLength={isLogin ? undefined : 8} required className={inputClass} />
+                                {isLogin && (
+                                    <div className="mt-1 text-right">
+                                        <Link to="/forgot-password" className="text-sm font-semibold text-[#6957e8] hover:underline">Forgot password?</Link>
+                                    </div>
+                                )}
                             </div>
                             {!isLogin && (
                                 <div>
                                     <label className={labelClass}>Confirm password</label>
-                                    <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
+                                    <input type="password" name="dh-confirm" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
                                            placeholder="Confirm password" minLength={8} required className={inputClass} />
                                 </div>
                             )}

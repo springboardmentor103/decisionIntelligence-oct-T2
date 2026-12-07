@@ -1,6 +1,7 @@
 package com.decisionhub.controller;
 
 import com.decisionhub.dto.ApiResponse;
+import com.decisionhub.dto.ChangePasswordRequest;
 import com.decisionhub.dto.UpdateProfileRequest;
 import com.decisionhub.dto.UserResponse;
 import com.decisionhub.service.UserService;
@@ -32,5 +33,13 @@ public class UserController {
     public ApiResponse<UserResponse> updateMe(Authentication authentication,
                                               @Valid @RequestBody UpdateProfileRequest request) {
         return ApiResponse.ok("Profile updated", userService.updateProfile(authentication.getName(), request));
+    }
+
+    /** Changes the logged-in user's password. The user must log in again afterwards. */
+    @PutMapping("/me/password")
+    public ApiResponse<Void> changePassword(Authentication authentication,
+                                            @Valid @RequestBody ChangePasswordRequest request) {
+        userService.changePassword(authentication.getName(), request);
+        return ApiResponse.ok("Password changed. Please log in again.", null);
     }
 }

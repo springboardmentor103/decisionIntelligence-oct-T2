@@ -85,4 +85,8 @@ public final class PollDtos {
             boolean hasVoted,
             List<MyChoice> myChoices) {
     }
+
+    /** A poll plus the title of the decision it belongs to (for the "all polls" page). */
+    public record PollOverviewItem(PollResponse poll, String decisionTitle) {
+    }
 }

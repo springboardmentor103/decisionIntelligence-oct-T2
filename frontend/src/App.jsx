@@ -3,6 +3,11 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import CompareOptions from "./pages/CompareOptions";
+import Feedback from "./pages/Feedback";
+import Invitations from "./pages/Invitations";
 import Dashboard from "./pages/Dashboard";
 import CreateDecision from "./pages/CreateDecision";
 import Polls from "./pages/Polls";
@@ -27,6 +32,11 @@ function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/compare-options" element={secure(<CompareOptions />)} />
+            <Route path="/feedback" element={secure(<Feedback />)} />
+            <Route path="/invitations" element={secure(<Invitations />)} />
 
             <Route path="/dashboard" element={secure(<Dashboard />)} />
             <Route path="/decisions" element={secure(<DecisionBoards />)} />

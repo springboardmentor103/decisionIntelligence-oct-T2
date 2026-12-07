@@ -17,6 +17,8 @@ public interface PollParticipationRepository extends JpaRepository<PollParticipa
 
     long countByUserId(String userId);
 
+    List<PollParticipation> findByUserId(String userId);
+
     List<PollParticipation> findByPollIdInAndUserId(Collection<String> pollIds, String userId);
 
     List<PollParticipation> findByPollIdAndUserId(String pollId, String userId);
