@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { accountRoles, analyticsApi, authApi, decisionApi, notificationApi } from "../api";
+import { accountRoles, analyticsApi, authApi, decisionApi, invitationApi, notificationApi } from "../api";
 import { session } from "../api/client";
 import { prefetch } from "../api/pageCache";
 import { prefetchCommunities, prefetchPolls } from "../api/pageData";
@@ -52,6 +52,7 @@ export default function WorkspaceLayout({ children }) {
         "/decisions": () => prefetch("boards", () => decisionApi.list()),
         "/polls": prefetchPolls,
         "/communities": prefetchCommunities,
+        "/invitations": () => prefetch("invitations", invitationApi.mine),
         "/profile": () => {
             prefetch("profile", authApi.me);
             prefetch("me", analyticsApi.me);

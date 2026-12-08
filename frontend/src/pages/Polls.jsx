@@ -11,7 +11,7 @@ const POLL_TYPES = [
 ];
 
 /* One poll card: shows the choices, lets the user vote, and shows live results. */
-function PollCard({ poll, onChanged }) {
+function PollCard({ poll, onChanged, onDeleted }) {
     const me = session.user();
     const isOwner = me && poll.createdBy === me.id;
     const closed = poll.status === "CLOSED";
@@ -20,6 +20,7 @@ function PollCard({ poll, onChanged }) {
     const [ratings, setRatings] = useState({}); // { optionId: 1-5 }
     const [results, setResults] = useState(() => getCached(`results:${poll.id}`) || null);
     const [error, setError] = useState("");
+    const [deleting, setDeleting] = useState(false);
 
     const loadResults = useCallback(async () => {
         try {
@@ -67,6 +68,22 @@ function PollCard({ poll, onChanged }) {
         }
     };
 
+    const deletePoll = async () => {
+        if (!isOwner || deleting) return;
+        if (!window.confirm("Delete this poll? Its associated votes and results may be permanently removed.")) return;
+
+        setError("");
+        setDeleting(true);
+        try {
+            await pollApi.delete(poll.id);
+            onDeleted(poll.id);
+        } catch (e) {
+            setError(errorMessage(e));
+        } finally {
+            setDeleting(false);
+        }
+    };
+
     const canVote = !closed && !poll.hasVoted;
 
     return (
@@ -111,7 +128,7 @@ function PollCard({ poll, onChanged }) {
                             )}
                         </div>
                     ))}
-                    <button onClick={vote} className="rounded-xl bg-[#6957e8] px-5 py-3 font-semibold text-white">
+                    <button onClick={vote} disabled={deleting} className="rounded-xl bg-[#6957e8] px-5 py-3 font-semibold text-white">
                         Submit vote
                     </button>
                 </div>
@@ -147,8 +164,19 @@ function PollCard({ poll, onChanged }) {
                     {POLL_TYPES.find(([value]) => value === poll.pollType)?.[1]}
                     {poll.anonymous ? " · anonymous" : ""}
                 </span>
-                {isOwner && !closed && (
-                    <button onClick={close} className="text-sm font-semibold text-red-500 hover:underline">Close poll</button>
+                {isOwner && (
+                    <div className="flex flex-wrap items-center gap-3">
+                        {!closed && (
+                            <button type="button" onClick={close} disabled={deleting}
+                                    className="text-sm font-semibold text-red-500 hover:underline disabled:opacity-50">
+                                Close poll
+                            </button>
+                        )}
+                        <button type="button" onClick={deletePoll} disabled={deleting}
+                                className="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">
+                            {deleting ? "Deleting..." : "Delete poll"}
+                        </button>
+                    </div>
                 )}
             </div>
         </div>
@@ -190,6 +218,16 @@ export default function Polls() {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- loading data from the backend on page open
         load();
     }, [load]);
+
+    const handleDeleted = (pollId) => {
+        const remaining = polls.filter((p) => p.id !== pollId);
+        setPolls(remaining);
+        setCached("polls-page", { decisions, polls: remaining });
+        setCached(`results:${pollId}`, null);
+        setMessage("Poll deleted successfully!");
+        setError("");
+        load();
+    };
 
     const active = decisions.filter((d) => d.status === "ACTIVE");
 
@@ -353,7 +391,7 @@ export default function Polls() {
                 <section className="mt-10">
                     <div className="mb-5">
                         <h2 className="text-2xl font-bold">All Polls</h2>
-                        <p className="mt-1 text-sm text-[#85849c]">Vote, close and monitor your polls.</p>
+                        <p className="mt-1 text-sm text-[#85849c]">Vote, close, delete and monitor your polls.</p>
                     </div>
 
                     {loading && (
@@ -364,7 +402,7 @@ export default function Polls() {
                     {!loading && polls.length === 0 && <p className="text-[#85849c]">No polls yet. Click "+ Create Poll" to add one.</p>}
 
                     <div className="grid gap-5 lg:grid-cols-2">
-                        {polls.map((poll) => <PollCard key={poll.id} poll={poll} onChanged={load} />)}
+                        {polls.map((poll) => <PollCard key={poll.id} poll={poll} onChanged={load} onDeleted={handleDeleted} />)}
                     </div>
                 </section>
             </div>

@@ -4,17 +4,20 @@ import WorkspaceLayout from "../components/WorkspaceLayout";
 import { invitationApi } from "../api";
 import { errorMessage } from "../api/client";
 import { timeAgo } from "../api/format";
+import { getCached, setCached } from "../api/pageCache";
 
 /* "My invitations": people who invited me to vote on a decision or to join a community. */
 export default function Invitations() {
     const navigate = useNavigate();
-    const [items, setItems] = useState(null);
+    const [items, setItems] = useState(() => getCached("invitations") ?? null); // shows the last result at once, then refreshes
     const [error, setError] = useState("");
     const [busyId, setBusyId] = useState("");
 
     const load = useCallback(async () => {
         try {
-            setItems(await invitationApi.mine());
+            const list = await invitationApi.mine();
+            setCached("invitations", list);
+            setItems(list);
             setError("");
         } catch (e) {
             setError(errorMessage(e));
@@ -34,6 +37,7 @@ export default function Invitations() {
         try {
             if (accept) await invitationApi.accept(kind, item.id);
             else await invitationApi.decline(kind, item.id);
+            setCached("invitations", (getCached("invitations") || []).filter((i) => i.id !== item.id)); // answered: drop it from the saved list
             window.dispatchEvent(new Event("dh:notifications-changed"));
             if (accept) navigate(item.kind === "COMMUNITY" ? `/communities/${item.targetId}` : `/decisions/${item.targetId}`);
             else await load();

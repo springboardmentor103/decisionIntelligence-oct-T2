@@ -1,15 +1,15 @@
 import { useState } from "react";
 import WorkspaceLayout from "../components/WorkspaceLayout";
 import { errorMessage } from "../api/client";
-import { downloadCsv, printPage } from "../api/export";
+import { reportApi } from "../api";
 import { analyticsReportRows, communityReportRows, decisionReportRows, pollReportRows } from "../api/reportData";
 
-/* Every report is built from live data in the database. Excel = .csv download, PDF = browser "Save as PDF". */
+/* Reports are downloaded from the backend; preview uses live data. */
 const REPORTS = [
-    ["Decision reports", "Options, status and the final ranking winner of each decision.", decisionReportRows, "decision-report.csv"],
-    ["Poll results", "Final tallies for every poll on your decisions.", pollReportRows, "poll-results.csv"],
-    ["Voting analytics", "Voters, total votes and the leading option per poll.", analyticsReportRows, "voting-analytics.csv"],
-    ["Community reports", "Members and type of every community.", communityReportRows, "community-report.csv"],
+    ["Decision reports", "Options, status and the final ranking winner of each decision.", decisionReportRows, "decisions"],
+    ["Poll results", "Final tallies for every poll on your decisions.", pollReportRows, "polls"],
+    ["Voting analytics", "Voters, total votes and the leading option per poll.", analyticsReportRows, "voting"],
+    ["Community reports", "Members and type of every community.", communityReportRows, "communities"],
 ];
 
 export default function Reports() {
@@ -17,14 +17,13 @@ export default function Reports() {
     const [busy, setBusy] = useState("");
     const [error, setError] = useState("");
 
-    const generate = async ([title, , build, file], kind) => {
+    const generate = async ([title, , build, type], kind) => {
         setError("");
         setBusy(title);
         try {
+            await reportApi.download(type, kind === "excel" ? "xlsx" : "pdf");
             const rows = await build();
             setPreview({ title, rows });
-            if (kind === "excel") downloadCsv(file, rows);
-            else setTimeout(printPage, 300); // wait for the preview table to draw, then open Save as PDF
         } catch (e) {
             setError(errorMessage(e));
         } finally {
@@ -46,9 +45,9 @@ export default function Reports() {
                             <h2 className="min-h-14 text-xl font-semibold">{report[0]}</h2>
                             <p className="mt-2 flex-1 text-sm text-[#85849c]">{report[1]}</p>
                             <div className="mt-5 flex gap-3 pt-1">
-                                <button disabled={busy === report[0]} onClick={() => generate(report, "pdf")}
+                                <button disabled={busy !== ""} onClick={() => generate(report, "pdf")}
                                         className="flex-1 rounded-xl border px-5 py-3 font-semibold hover:border-[#6957e8] disabled:opacity-60">PDF</button>
-                                <button disabled={busy === report[0]} onClick={() => generate(report, "excel")}
+                                <button disabled={busy !== ""} onClick={() => generate(report, "excel")}
                                         className="flex-1 rounded-xl border px-5 py-3 font-semibold hover:border-[#6957e8] disabled:opacity-60">Excel</button>
                             </div>
                         </div>

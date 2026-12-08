@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import WorkspaceLayout from "../components/WorkspaceLayout";
 import Comments from "../components/Comments";
 import InviteBox from "../components/InviteBox";
+import ShareToCommunity from "../components/ShareToCommunity";
 import { categoryLabel, decisionApi, statusLabel } from "../api";
 import { errorMessage } from "../api/client";
 import { decisionKey, fetchDecisionBundle, getCached, setCached } from "../api/pageData";
@@ -351,6 +352,8 @@ export default function DecisionDetail() {
                     ))}
                 </ul>
             </section>
+
+            {decision.owner && <ShareToCommunity decision={decision} onChanged={load} />}
 
             {decision.owner && <InviteBox kind="decision" targetId={id} />}
 
