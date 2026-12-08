@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import WorkspaceLayout from "../components/WorkspaceLayout";
 import { CATEGORIES, categoryLabel, decisionApi } from "../api";
 import { errorMessage } from "../api/client";
+import { useMyCommunities } from "../hooks/useMyCommunities";
 
 const inputClass =
     "w-full rounded-xl border border-[#e5e1f0] bg-white px-4 py-3 outline-none focus:border-[#6957e8] focus:ring-2 focus:ring-purple-100";
@@ -15,11 +16,14 @@ export default function CreateDecision() {
     const [category, setCategory] = useState("CAREER");
     const [options, setOptions] = useState(["", ""]);
     const [visibility, setVisibility] = useState("PRIVATE");
+    const [communityId, setCommunityId] = useState("");
+    const myCommunities = useMyCommunities();
     const [publish, setPublish] = useState(true);
     const [loading, setLoading] = useState(false);
     const [step, setStep] = useState("");
     const [error, setError] = useState("");
 
+    const selectedCommunity = communityId; // no default: the person must choose one
     const filledOptions = options.map((o) => o.trim()).filter(Boolean);
 
     const updateOption = (index, value) => setOptions(options.map((o, i) => (i === index ? value : o)));
@@ -31,6 +35,7 @@ export default function CreateDecision() {
 
         if (!title.trim()) return setError("Please enter a decision title.");
         if (filledOptions.length < 2) return setError("Please add at least two options.");
+        if (visibility === "COMMUNITY" && !selectedCommunity) return setError("Please choose a community to share with.");
 
         setLoading(true);
         let decisionId = null;
@@ -41,6 +46,7 @@ export default function CreateDecision() {
                 description: description.trim(),
                 category,
                 visibility,
+                ...(visibility === "COMMUNITY" ? { communityId: selectedCommunity } : {}),
             });
             decisionId = decision.id;
 
@@ -145,10 +151,11 @@ export default function CreateDecision() {
                     <section className="rounded-2xl border bg-white p-6 md:p-7">
                         <h2 className="text-lg font-bold">3. Who can see it?</h2>
 
-                        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                        <div className="mt-5 grid gap-3 sm:grid-cols-3">
                             {[
                                 ["PRIVATE", "Private", "Only you can see this board."],
                                 ["PUBLIC", "Public", "Everyone on DecisionHub can see and vote."],
+                                ["COMMUNITY", "Community", "Only members of one of your communities."],
                             ].map(([value, label, hint]) => (
                                 <button key={value} type="button" onClick={() => setVisibility(value)}
                                         className={`rounded-xl border p-4 text-left transition ${
@@ -159,6 +166,26 @@ export default function CreateDecision() {
                                 </button>
                             ))}
                         </div>
+
+                        {visibility === "COMMUNITY" && (
+                            <div className="mt-4">
+                                {myCommunities === null && <p className="text-sm text-[#85849c]">Loading your communities...</p>}
+                                {myCommunities && myCommunities.length === 0 && (
+                                    <p className="rounded-xl bg-[#fff7e6] p-3 text-sm text-[#a8740a]">
+                                        You have not joined any community yet. <Link to="/communities" className="font-semibold underline">Join or create one</Link>, then come back.
+                                    </p>
+                                )}
+                                {myCommunities && myCommunities.length > 0 && (
+                                    <>
+                                        <label htmlFor="cd-community" className="mb-2 block text-sm font-semibold">Share with</label>
+                                        <select id="cd-community" value={selectedCommunity} onChange={(e) => setCommunityId(e.target.value)} className={inputClass}>
+                                            <option value="">Choose a community</option>
+                                            {myCommunities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                        </select>
+                                    </>
+                                )}
+                            </div>
+                        )}
                     </section>
                 </div>
 
@@ -177,7 +204,7 @@ export default function CreateDecision() {
                             ))}
                         </ul>
                         <p className="mt-4 text-xs text-white/60">
-                            {filledOptions.length} option{filledOptions.length === 1 ? "" : "s"} · {visibility === "PUBLIC" ? "Public" : "Private"}
+                            {filledOptions.length} option{filledOptions.length === 1 ? "" : "s"} · {visibility === "PUBLIC" ? "Public" : visibility === "COMMUNITY" ? "Community" : "Private"}
                         </p>
                     </div>
 

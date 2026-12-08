@@ -1,22 +1,25 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import ProtectedRoute from "./ProtectedRoute";
-import { AuthContext } from "../context/auth";
 
-const renderAt = (isLoggedIn) =>
-    render(
-        <AuthContext.Provider value={{ user: null, roles: [], isLoggedIn, isAdmin: false, isModerator: false }}>
-            <MemoryRouter initialEntries={["/dashboard"]}>
-                <Routes>
-                    <Route path="/login" element={<p>Login page</p>} />
-                    <Route path="/dashboard" element={<ProtectedRoute><p>Private dashboard</p></ProtectedRoute>} />
-                </Routes>
-            </MemoryRouter>
-        </AuthContext.Provider>
+// ProtectedRoute checks the saved login (the access token in the browser), so the tests set or clear it.
+const renderAt = (isLoggedIn) => {
+    if (isLoggedIn) localStorage.setItem("dh_access", "token");
+    else localStorage.removeItem("dh_access");
+    return render(
+        <MemoryRouter initialEntries={["/dashboard"]}>
+            <Routes>
+                <Route path="/login" element={<p>Login page</p>} />
+                <Route path="/dashboard" element={<ProtectedRoute><p>Private dashboard</p></ProtectedRoute>} />
+            </Routes>
+        </MemoryRouter>
     );
+};
 
 describe("ProtectedRoute", () => {
+    afterEach(() => localStorage.clear());
+
     it("sends a visitor who is not logged in to the login page", () => {
         renderAt(false);
         expect(screen.getByText("Login page")).toBeInTheDocument();

@@ -189,13 +189,21 @@ public class InvitationService {
                 dec.stream().map(DecisionInvitation::getInvitedBy),
                 com.stream().map(CommunityInvitation::getInvitedBy)).toList());
 
+        // One query for all decision titles and one for all community names (not one query per invitation).
+        Map<String, String> decisionTitles = new HashMap<>();
+        decisionRepository.findAllById(dec.stream().filter(i -> PENDING.equals(i.getStatus())).map(DecisionInvitation::getDecisionId).distinct().toList())
+                .forEach(d -> decisionTitles.put(d.getId(), d.getTitle()));
+        Map<String, String> communityNames = new HashMap<>();
+        communityRepository.findAllById(com.stream().filter(i -> PENDING.equals(i.getStatus())).map(CommunityInvitation::getCommunityId).distinct().toList())
+                .forEach(c -> communityNames.put(c.getId(), c.getName()));
+
         for (DecisionInvitation i : dec) {
             if (i.getInviteeId() == null) {
                 i.setInviteeId(user.getId());   // invited before they signed up: link it now
                 decisionInvitations.save(i);
             }
             if (PENDING.equals(i.getStatus())) {
-                String title = decisionRepository.findById(i.getDecisionId()).map(Decision::getTitle).orElse("(deleted decision)");
+                String title = decisionTitles.getOrDefault(i.getDecisionId(), "(deleted decision)");
                 result.add(toResponse(i, "DECISION", i.getDecisionId(), title, names.get(i.getInvitedBy())));
             }
         }
@@ -205,7 +213,7 @@ public class InvitationService {
                 communityInvitations.save(i);
             }
             if (PENDING.equals(i.getStatus())) {
-                String title = communityRepository.findById(i.getCommunityId()).map(Community::getName).orElse("(deleted community)");
+                String title = communityNames.getOrDefault(i.getCommunityId(), "(deleted community)");
                 result.add(toResponse(i, "COMMUNITY", i.getCommunityId(), title, names.get(i.getInvitedBy())));
             }
         }

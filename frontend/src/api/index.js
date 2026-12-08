@@ -99,6 +99,7 @@ export const pollApi = {
     vote: (pollId, body) => unwrap(client.post(`/polls/${pollId}/votes`, body)),
     results: (pollId) => unwrap(client.get(`/polls/${pollId}/results`)),
     close: (pollId) => unwrap(client.post(`/polls/${pollId}/close`)),
+    delete: (pollId) => unwrap(client.delete(`/polls/${pollId}`)),
 };
 
 /* ---------- communities ---------- */
@@ -131,6 +132,35 @@ export const invitationApi = {
 export const accountApi = {
     votingHistory: () => unwrap(client.get("/users/me/voting-history")),
     deactivate: (confirmation, password) => unwrap(client.post("/users/me/deactivate", { confirmation, password })),
+};
+
+/* ---------- server-made reports (CSV, Excel, PDF) ---------- */
+export const reportApi = {
+    /** type: decisions | polls | communities | voting   format: csv | xlsx | pdf. Saves the file in the browser. */
+    download: async (type, format) => {
+        let response;
+        try {
+            response = await client.get(`/reports/${type}/${format}`, { responseType: "blob" });
+        } catch (error) {
+            // an error body also arrives as a blob: read it so the real message can be shown
+            if (error.response && error.response.data instanceof Blob) {
+                try {
+                    error.response.data = JSON.parse(await error.response.data.text());
+                } catch {
+                    /* not JSON: keep the default message */
+                }
+            }
+            throw error;
+        }
+        const url = URL.createObjectURL(response.data);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${type}-report.${format}`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    },
 };
 
 /* ---------- notifications (Milestone 3) ---------- */
